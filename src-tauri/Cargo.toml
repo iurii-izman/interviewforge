@@ -20,6 +20,9 @@ thiserror = "2"
 dirs = "6"
 url = "2"
 keyring = { version = "3.6", features = ["windows-native"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 
 [profile.release]
 codegen-units = 1

@@ -3,5 +3,10 @@
   "identifier": "default",
   "description": "Minimal capability set for the main window (bootstrap shell).",
   "windows": ["main"],
-  "permissions": ["core:default", "allow-interviewforge-settings"]
+  "permissions": [
+    "core:default",
+    "allow-interviewforge-settings",
+    "allow-interviewforge-data",
+    "allow-interviewforge-streams"
+  ]
 }

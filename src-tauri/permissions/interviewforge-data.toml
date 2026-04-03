@@ -1,0 +1,25 @@
+[[permission]]
+identifier = "allow-interviewforge-data"
+description = "SQLite-backed CRUD for profiles, knowledge cards, cheatsheets, domain profiles, and session drafts."
+commands.allow = [
+  "list_profiles",
+  "get_profile",
+  "create_profile",
+  "update_profile",
+  "delete_profile",
+  "list_story_cards",
+  "get_story_card",
+  "create_story_card",
+  "update_story_card",
+  "delete_story_card",
+  "list_cheatsheets",
+  "get_cheatsheet",
+  "create_cheatsheet",
+  "update_cheatsheet",
+  "delete_cheatsheet",
+  "list_domain_profiles",
+  "create_domain_profile_custom",
+  "delete_domain_profile_custom",
+  "create_session_draft",
+  "list_sessions_for_profile",
+]

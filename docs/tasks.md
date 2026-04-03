@@ -16,9 +16,9 @@
 
 ## Milestone 3. Database and Repository Layer
 
-- define SQLite schema and migrations
-- implement repositories for core entities
-- seed builtin domain profiles
+- [x] define SQLite schema and migrations
+- [x] implement repositories for core entities
+- [x] seed builtin domain profiles
 
 ## Milestone 4. Core Shell UI
 
@@ -29,9 +29,9 @@
 
 ## Milestone 5. IPC and Streaming Contracts
 
-- define typed backend/frontend contracts
-- implement transcript/hint/cost/status streams
-- use Tauri channels for high-frequency paths
+- [x] define typed backend/frontend contracts (stream payloads + TS mirrors)
+- [x] implement transcript/hint/cost/status streams (Channel register + demo fixture)
+- [x] use Tauri channels for high-frequency paths
 
 ## Milestone 6. Prompt Files and Parser
 

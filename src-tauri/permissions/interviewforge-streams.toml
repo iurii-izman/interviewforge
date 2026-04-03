@@ -1,0 +1,8 @@
+[[permission]]
+identifier = "allow-interviewforge-streams"
+description = "Register Tauri IPC channels for transcript, hint, cost, and status streaming (no SQLite)."
+commands.allow = [
+  "register_stream_channels",
+  "clear_stream_channels",
+  "stream_emit_demo_fixture",
+]
