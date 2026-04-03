@@ -1,0 +1,7 @@
+[[permission]]
+identifier = "allow-interviewforge-mock"
+description = "Mock transcript engine: stream partial/final events and write transcript_chunk rows (Milestone 7)."
+commands.allow = [
+  "mock_transcript_engine_start",
+  "mock_transcript_engine_stop",
+]

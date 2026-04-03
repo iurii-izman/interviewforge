@@ -64,3 +64,35 @@ Implementation proceeds by milestone:
 - **Transport:** Four separate Tauri `Channel` endpoints (transcript, hint, cost, status). Registration replaces previous callbacks; see `stream_commands.rs` and `docs/stream-ipc.md`.
 - **Contracts:** `stream_events.rs` + `src/contracts.ts` — JSON `kind` tag, camelCase field names, no overlap with SQLite DTOs in `ipc_data.rs`.
 - **Demo:** `stream_emit_demo_fixture` emits a short sequence with `thread::sleep` for UI validation; real STT/LLM will call the same `Channel::send` paths from the pipeline later.
+
+## Prompt files and parser (Milestone 6)
+
+- **Loading:** `list_prompt_files` / `read_prompt_file` in `prompt_commands.rs`; dev resolves `src-tauri/../prompts`; release bundles `../prompts` via `tauri.conf.json` `bundle.resources`. See `docs/prompts-ipc.md`.
+- **Parsing:** `parseHintOutput` in `src/hintOutputParse.ts` implements TYPE / ANSWER / ADVICE per `docs/spec.md` §10.2; issue codes and eval notes in `docs/prompt-output-contract.md`; golden text files under `fixtures/expected/hint-parse/`.
+- **Practice UI:** список промптов, предпросмотр файла и ручной разбор сырого «ответа модели» без вызова LLM.
+
+## Mock transcript engine (Milestone 7)
+
+- **Rust:** `mock_transcript.rs` — `mock_transcript_engine_start` / `mock_transcript_engine_stop`, сценарий из нескольких реплик, симуляция `reconnecting`, запись через `Db::transcript_chunk_upsert_stream_chunk` (id = stream `chunk_id`).
+- **SQLite:** отдельное соединение в потоке mock (как у будущего STT worker); сессия переводится в `live` при старте.
+- **Frontend:** Live — выбор профиля/сессии, запуск/остановка mock; сброс флага «mock running» по `detail === mock_engine_idle`.
+
+## Deepgram streaming STT (Milestone 8)
+
+- **Rust:** `deepgram_stt.rs` — WebSocket к Deepgram Listen API; те же `TranscriptStreamEvent` и `Db::transcript_chunk_upsert_stream_chunk`, что у mock; ключ из keyring (`CredentialSlot::DeepgramApiKey`); язык из настроек.
+- **Windows:** `wasapi_loopback.rs` — shared-mode loopback с устройства вывода по умолчанию (`eRender` + `AUDCLNT_STREAMFLAGS_LOOPBACK`), float32 mix → линейный ресэмплинг в 16 kHz mono → PCM16 LE в общий `UnboundedSender` вместе с `deepgram_stt_push_pcm`.
+- **Команды:** `deepgram_stt_start` (опция `wasapiLoopback` — WASAPI loopback на Windows) / `deepgram_stt_stop` / `deepgram_stt_push_pcm` (PCM16 LE mono, 16 kHz; тот же канал, что и loopback).
+- **Статусы:** `reconnecting`, `listening` (в т.ч. `deepgram connected`, idle `deepgram_session_idle`), `invalid_credentials` при ошибке из payload Deepgram, `stt_error` при исчерпании попыток или обрыве без отмены.
+- **Frontend:** Live — параллельные кнопки Deepgram/mock с взаимным исключением; аварийная остановка и пауза/завершение сессии вызывают оба стопа.
+
+## Question detector (Milestone 9)
+
+- **Rust:** `question_detector.rs` — стадии A/B/C (C — трейт + `NoopStageC`), `on_final_chunk` после записи финального `transcript_chunk`.
+- **Поток:** `TranscriptStreamEvent::QuestionDetected` (id строки БД, `confidence`, `detectionStage` = `A` \| `B` \| `C`); UI подсвечивает реплику по `chunkId`.
+- **Демо:** `stream_emit_demo_fixture` шлёт синтетический `questionDetected` для проверки панели транскрипта.
+
+## Observability rollout
+
+- Promptfoo: active now for prompt and output-contract baseline checks
+- Langfuse: enable after Milestone 10 once the real LiteLLM path exists
+- Sentry: enable after runtime flows are stable enough to generate useful signals, target Milestone 12-16

@@ -22,10 +22,10 @@
 
 ## Milestone 4. Core Shell UI
 
-- implement Live Mode shell
-- implement Sidebar shell
-- implement Practice and Review shells
-- wire stores with mock data
+- [x] implement Live Mode shell
+- [x] implement Sidebar shell (база знаний: профиль, STAR, шпаргалки, домены, сессии)
+- [x] implement Practice and Review shells
+- [x] wire live stream UI with demo fixture (mock session controls)
 
 ## Milestone 5. IPC and Streaming Contracts
 
@@ -35,28 +35,30 @@
 
 ## Milestone 6. Prompt Files and Parser
 
-- add prompt file loading
-- add parser for TYPE / ANSWER / ADVICE output
-- handle malformed output safely
+- [x] add prompt file loading (`list_prompt_files`, `read_prompt_file`, `bundle.resources`)
+- [x] add parser for TYPE / ANSWER / ADVICE output (`parseHintOutput`, `docs/prompt-output-contract.md`)
+- [x] handle malformed output safely (`issues[]`, фикстуры в `fixtures/expected/hint-parse/`)
+- [x] add initial Promptfoo contract checks (`promptfooconfig.yaml`, `docs/promptfoo.md`)
 
 ## Milestone 7. Mock Transcript Engine
 
-- implement realistic simulated transcript flow
-- persist transcript data
-- support reconnect and status changes
+- [x] implement realistic simulated transcript flow (partial/final, reconnecting status)
+- [x] persist transcript data (`transcript_chunk_upsert_stream_chunk` + фоновый поток с отдельным подключением к SQLite)
+- [x] support reconnect and status changes + стоп через `mock_transcript_engine_stop` / UI Live
 
 ## Milestone 8. Deepgram Integration
 
-- implement websocket client
-- add reconnect and retry
-- persist partial/final transcript chunks
+- [x] WebSocket client (`wss://api.deepgram.com/v1/listen`), Nova-3, interim + SQLite upserts (`transcript_chunk_upsert_stream_chunk`)
+- [x] reconnect/backoff + status phases (`reconnecting`, `invalid_credentials` from API errors, `stt_error` on terminal failure); idle detail `deepgram_session_idle`
+- [x] commands `deepgram_stt_start` / `deepgram_stt_stop` / `deepgram_stt_push_pcm`; mutual exclusion with mock STT; capability `allow-interviewforge-deepgram`
+- [x] WASAPI loopback (Windows) → тот же PCM-канал, что и `deepgram_stt_push_pcm` (`wasapiLoopback` в `deepgram_stt_start`)
 
 ## Milestone 9. Question Detector
 
-- implement Stage A heuristics
-- implement Stage B lightweight scoring
-- add Stage C classifier interface
-- persist confidence and stage
+- [x] Stage A heuristics (`question_detector::stage_a` — `?`, question words, fillers, min length)
+- [x] Stage B lightweight scoring (`stage_b` + prior final chunks context)
+- [x] Stage C pluggable trait (`StageCClassifier`, `NoopStageC` until LiteLLM / M10)
+- [x] persist `detected_question` + emit `TranscriptStreamEvent::questionDetected`; wired after final chunks in mock + Deepgram
 
 ## Milestone 10. LiteLLM Integration
 
@@ -64,6 +66,7 @@
 - implement fast hint path
 - implement deep think path
 - persist cost and model metadata
+- connect Langfuse once the live LLM path exists
 
 ## Milestone 11. Context Builder
 
@@ -104,6 +107,7 @@
 - invalid credential handling
 - rate limit handling
 - circuit breaker
+- integrate Sentry once runtime flows are mature enough
 
 ## Milestone 17. Benchmark and Polish
 

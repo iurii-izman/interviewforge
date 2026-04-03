@@ -320,6 +320,37 @@ impl Db {
         Ok(id)
     }
 
+    /// Upsert by stream `chunk_id` (same id for partial → final updates). Preserves `created_at` on conflict.
+    pub fn transcript_chunk_upsert_stream_chunk(
+        &self,
+        stream_chunk_id: &str,
+        new: NewTranscriptChunk,
+    ) -> Result<(), DbError> {
+        let now = now_rfc3339();
+        self.conn().execute(
+            "INSERT INTO transcript_chunk (id, session_id, speaker, text, start_sec, end_sec, is_partial, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT(id) DO UPDATE SET
+                session_id = excluded.session_id,
+                speaker = excluded.speaker,
+                text = excluded.text,
+                start_sec = excluded.start_sec,
+                end_sec = excluded.end_sec,
+                is_partial = excluded.is_partial",
+            params![
+                stream_chunk_id,
+                new.session_id,
+                new.speaker,
+                new.text,
+                new.start_sec,
+                new.end_sec,
+                if new.is_partial { 1 } else { 0 },
+                now,
+            ],
+        )?;
+        Ok(())
+    }
+
     pub fn transcript_chunk_get(&self, id: &str) -> Result<Option<TranscriptChunk>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT id, session_id, speaker, text, start_sec, end_sec, is_partial, created_at FROM transcript_chunk WHERE id = ?1",

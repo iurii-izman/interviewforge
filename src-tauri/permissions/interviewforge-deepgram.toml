@@ -1,0 +1,8 @@
+[[permission]]
+identifier = "allow-interviewforge-deepgram"
+description = "Deepgram streaming STT: WebSocket session, PCM push, stop."
+commands.allow = [
+  "deepgram_stt_start",
+  "deepgram_stt_stop",
+  "deepgram_stt_push_pcm",
+]

@@ -1,0 +1,37 @@
+description: InterviewForge prompt and output-contract evaluation
+
+prompts:
+  - file://prompts/hint.md
+
+providers:
+  - id: echo
+    label: local-contract-baseline
+
+defaultTest:
+  options:
+    transformVars: |
+      const type = vars.question_type || 'Behavioral';
+      const bulletsRaw = vars.answer_bullets_json || [
+        'Кратко опиши контекст',
+        'Покажи своё действие',
+        'Заверши измеримым результатом'
+      ];
+      const bullets = Array.isArray(bulletsRaw) ? bulletsRaw : JSON.parse(bulletsRaw);
+      const advice = vars.advice_line || 'Говори коротко и опирайся на личный опыт.';
+      return {
+        output: `[TYPE] ${type}\n\n[ANSWER]\n- ${bullets.join('\n- ')}\n\n[ADVICE]\n${advice}`,
+      };
+
+tests:
+  - description: Hint contract contains all required sections
+    vars:
+      question_type: Behavioral
+      answer_bullets_json: '["Опиши ситуацию коротко","Покажи, что сделал лично","Заверши результатом"]'
+      advice_line: "Сделай ответ структурным и спокойным."
+    assert:
+      - type: contains
+        value: "[TYPE]"
+      - type: contains
+        value: "[ANSWER]"
+      - type: contains
+        value: "[ADVICE]"

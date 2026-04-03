@@ -342,10 +342,10 @@ export default function KnowledgeShell() {
 
   return (
     <section class="shell">
-      <h2 class="shell-heading">Данные (SQLite)</h2>
+      <h2 class="shell-heading">База знаний</h2>
       <p class="shell-lead">
-        Профили, STAR-карточки, шпаргалки, домены и черновики сессий хранятся локально. Ключи API по-прежнему только в
-        хранилище ОС.
+        Профиль, STAR-карточки, шпаргалки, домен и история сессий — как в боковой панели спецификации. Всё хранится
+        локально в SQLite; ключи API только в хранилище учётных данных Windows.
       </p>
 
       <Show when={loading()}>

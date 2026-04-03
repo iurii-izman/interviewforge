@@ -1,0 +1,13 @@
+[TYPE] Behavioral
+
+[ANSWER]
+• first block
+
+[ANSWER]
+• second block ignored
+
+[ADVICE]
+First advice wins?
+
+[ADVICE]
+Second ignored

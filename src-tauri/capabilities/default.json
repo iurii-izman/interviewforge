@@ -7,6 +7,9 @@
     "core:default",
     "allow-interviewforge-settings",
     "allow-interviewforge-data",
-    "allow-interviewforge-streams"
+    "allow-interviewforge-streams",
+    "allow-interviewforge-prompts",
+    "allow-interviewforge-mock",
+    "allow-interviewforge-deepgram"
   ]
 }

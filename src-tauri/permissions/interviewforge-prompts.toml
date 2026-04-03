@@ -1,0 +1,7 @@
+[[permission]]
+identifier = "allow-interviewforge-prompts"
+description = "Read-only access to bundled and dev prompts/*.md for template loading."
+commands.allow = [
+  "list_prompt_files",
+  "read_prompt_file",
+]

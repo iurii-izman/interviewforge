@@ -115,6 +115,16 @@ export type TranscriptStreamEvent =
       startSec: number;
       endSec: number;
     }
+  | {
+      kind: "questionDetected";
+      sessionId: string;
+      chunkId: string;
+      detectedQuestionId: string;
+      normalizedText: string;
+      confidence: number;
+      detectionStage: string;
+      questionType: string;
+    }
   | { kind: "cleared"; sessionId: string };
 
 export type HintStreamEvent =
@@ -142,11 +152,30 @@ export type StatusStreamEvent = {
   model: string | null;
 };
 
+/** Mirrors `mock_transcript::MOCK_ENGINE_IDLE_DETAIL` — mock engine finished or cancelled. */
+export const MOCK_ENGINE_IDLE_DETAIL = "mock_engine_idle";
+
+/** Mirrors `deepgram_stt::DEEPGRAM_SESSION_IDLE_DETAIL` — Deepgram worker exited (stop, cancel, or reconnect exhausted). */
+export const DEEPGRAM_SESSION_IDLE_DETAIL = "deepgram_session_idle";
+
 export type CredentialSlot = "deepgramApiKey" | "litellmApiKey";
 
 export type UiError = {
   code: string;
   message: string;
+};
+
+/** Parsed live hint text (see docs/prompt-output-contract.md). */
+export type HintParseIssueDto = {
+  code: string;
+  message: string;
+};
+
+export type ParsedHintOutputDto = {
+  typeLabel: string | null;
+  answer: string;
+  advice: string;
+  issues: HintParseIssueDto[];
 };
 
 export function errorMessage(e: unknown): string {

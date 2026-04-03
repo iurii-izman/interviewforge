@@ -4,7 +4,18 @@ Windows-first, local-first Tauri 2 desktop app for live interview support, pract
 
 ## Status
 
-Milestones 1–2: каркас (Tauri 2 + Solid + TS + Vite + **pnpm**) и **экран настроек**: несекретные параметры в JSON в каталоге профиля, ключи API — в **хранилище учётных данных Windows** (через `keyring`), не в SQLite. Дальше — Milestone 3 (`docs/tasks.md`): SQLite и репозитории.
+Milestones 1–8 are already partially or fully in place:
+
+- Tauri 2 + Solid + TypeScript + pnpm scaffold
+- settings UI and Windows credential storage
+- SQLite schema and repository layer
+- typed IPC/data DTO contracts
+- streaming foundation with Tauri channels
+- prompt loading and hint parser contract
+- mock transcript engine
+- Deepgram streaming foundation
+
+Current source of truth for progress: `docs/tasks.md`.
 
 ### Где лежат настройки
 
@@ -55,6 +66,9 @@ The Vite dev server uses port **1420** (see `vite.config.ts`).
 - [Tasks](docs/tasks.md)
 - [Copy sheet](docs/copy-sheet.md)
 - [Benchmarks](docs/benchmarks.md)
+- [Promptfoo](docs/promptfoo.md)
+- [Langfuse](docs/langfuse.md)
+- [Sentry](docs/sentry.md)
 - [Agent rules](AGENTS.md)
 
 ## Constraints

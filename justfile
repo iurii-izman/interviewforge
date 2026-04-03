@@ -1,3 +1,5 @@
+set windows-shell := ["pwsh.exe", "-NoLogo", "-NoProfile", "-Command"]
+
 default:
   @just --list
 
@@ -24,6 +26,15 @@ verify:
   pnpm build
   cargo check --manifest-path src-tauri/Cargo.toml
 
+promptfoo-whoami:
+  pnpm exec promptfoo auth whoami
+
+promptfoo-eval:
+  pnpm exec promptfoo eval -c promptfooconfig.yaml
+
+observability-check:
+  pwsh -NoLogo -NoProfile -File scripts/check-observability.ps1
+
 check-structure:
   @echo "Repo control-plane files:"
   @echo "  README.md"
@@ -38,5 +49,7 @@ check-structure:
   @echo "  src-tauri/Cargo.toml, src-tauri/tauri.conf.json"
 
 notes:
-  @echo "After pnpm install, use: pnpm tauri dev"
-  @echo "Next: Milestone 3 — SQLite + repositories (docs/tasks.md)"
+  @echo "Run app: pnpm tauri dev"
+  @echo "Verify build: just verify"
+  @echo "Prompt eval: just promptfoo-eval"
+  @echo "Next: continue from current milestone state in docs/tasks.md"

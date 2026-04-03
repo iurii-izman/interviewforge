@@ -106,6 +106,17 @@ pub fn stream_emit_demo_fixture(hub: State<'_, SharedStreamHub>) -> Result<(), S
     })
     .map_err(|e| e.to_string())?;
 
+    t.send(TranscriptStreamEvent::QuestionDetected {
+        session_id: session_id.clone(),
+        chunk_id: chunk_id.clone(),
+        detected_question_id: "demo-detected-question".into(),
+        normalized_text: "Tell me about a time you handled conflict.".into(),
+        confidence: 0.86,
+        detection_stage: "B".into(),
+        question_type: "behavioral".into(),
+    })
+    .map_err(|e| e.to_string())?;
+
     send_phase("thinking", None, Some("litellm"), Some("claude-haiku-4-5-20251001"))?;
 
     h.send(HintStreamEvent::AnswerDelta {

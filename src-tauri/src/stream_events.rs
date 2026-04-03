@@ -27,6 +27,16 @@ pub enum TranscriptStreamEvent {
         start_sec: f64,
         end_sec: f64,
     },
+    /// Finalized question marker (SQLite `detected_question` row created).
+    QuestionDetected {
+        session_id: String,
+        chunk_id: String,
+        detected_question_id: String,
+        normalized_text: String,
+        confidence: f64,
+        detection_stage: String,
+        question_type: String,
+    },
     Cleared {
         session_id: String,
     },
@@ -116,5 +126,20 @@ mod tests {
         let v = serde_json::to_value(&e).expect("json");
         assert_eq!(v.get("kind").and_then(|x| x.as_str()), Some("partialChunk"));
         assert!(v.get("sessionId").is_some());
+    }
+
+    #[test]
+    fn question_detected_event_json_kind() {
+        let e = TranscriptStreamEvent::QuestionDetected {
+            session_id: "s1".into(),
+            chunk_id: "c1".into(),
+            detected_question_id: "q1".into(),
+            normalized_text: "Hello?".into(),
+            confidence: 0.9,
+            detection_stage: "A".into(),
+            question_type: "unknown".into(),
+        };
+        let v = serde_json::to_value(&e).expect("json");
+        assert_eq!(v.get("kind").and_then(|x| x.as_str()), Some("questionDetected"));
     }
 }

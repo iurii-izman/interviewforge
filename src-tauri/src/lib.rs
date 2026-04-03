@@ -2,11 +2,16 @@ mod commands;
 mod credentials;
 mod data_commands;
 pub mod db;
+mod deepgram_stt;
 mod ipc_data;
+mod mock_transcript;
+mod question_detector;
+mod prompt_commands;
 mod settings;
 mod stream_commands;
 mod stream_events;
 mod stream_hub;
+mod wasapi_loopback;
 
 use std::sync::Mutex;
 
@@ -23,6 +28,8 @@ pub fn run() {
             })?;
             app.manage(Mutex::new(db));
             app.manage(Mutex::new(stream_hub::StreamHub::default()));
+            app.manage(deepgram_stt::DeepgramSttState::default());
+            app.manage(mock_transcript::MockTranscriptState::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -54,6 +61,13 @@ pub fn run() {
             stream_commands::register_stream_channels,
             stream_commands::clear_stream_channels,
             stream_commands::stream_emit_demo_fixture,
+            prompt_commands::list_prompt_files,
+            prompt_commands::read_prompt_file,
+            mock_transcript::mock_transcript_engine_start,
+            mock_transcript::mock_transcript_engine_stop,
+            deepgram_stt::deepgram_stt_start,
+            deepgram_stt::deepgram_stt_stop,
+            deepgram_stt::deepgram_stt_push_pcm,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

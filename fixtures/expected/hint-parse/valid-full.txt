@@ -1,0 +1,9 @@
+[TYPE] Behavioral | Technical | Case | Clarification | Coding
+
+[ANSWER]
+• bullet 1
+• bullet 2
+• bullet 3
+
+[ADVICE]
+One short coaching line about delivery

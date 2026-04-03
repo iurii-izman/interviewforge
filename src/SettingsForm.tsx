@@ -109,7 +109,7 @@ export default function SettingsForm() {
   }
 
   return (
-    <section class="settings">
+    <section class="settings settings-in-shell">
       <h2 class="settings-heading">Настройки</h2>
       <p class="settings-privacy">
         Несекретные параметры — в файле профиля приложения. Ключи API хранятся в

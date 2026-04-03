@@ -116,3 +116,5 @@ type CreateSessionDraftDto = Pick<SessionDto, "profileId" | "domainProfileId">;
 ## Расширение DTO (следующие вехи)
 
 Для стриминга и live mode ожидаются отдельные типы событий (каналы) и, при необходимости, усечённые DTO для списков. Текущий набор намеренно совпадает с таблицами SQLite без лишних абстракций.
+
+Чтение markdown-промптов из `prompts/` — отдельные команды без SQLite; см. `docs/prompts-ipc.md`.

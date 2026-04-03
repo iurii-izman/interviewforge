@@ -1,0 +1,9 @@
+Here is some preamble noise that should be flagged.
+
+[TYPE] Coding
+
+[ANSWER]
+• point a
+
+[ADVICE]
+Keep it short.

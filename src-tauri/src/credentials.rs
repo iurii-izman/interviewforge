@@ -53,3 +53,9 @@ pub fn delete(slot: CredentialSlot) -> Result<(), CredentialError> {
         Err(e) => Err(CredentialError::Keyring(e)),
     }
 }
+
+/// Returns stored secret or `NoEntry` if missing.
+pub fn load(slot: CredentialSlot) -> Result<String, CredentialError> {
+    let entry = slot.entry()?;
+    entry.get_password().map_err(CredentialError::Keyring)
+}

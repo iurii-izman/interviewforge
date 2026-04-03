@@ -208,6 +208,38 @@ mod tests {
             })
             .expect("ai");
 
+        let stream_cid = "stream-chunk-upsert-1".to_string();
+        db.transcript_chunk_upsert_stream_chunk(
+            &stream_cid,
+            NewTranscriptChunk {
+                session_id: sid.clone(),
+                speaker: "interviewer".to_string(),
+                text: "partial".to_string(),
+                start_sec: 0.0,
+                end_sec: 0.5,
+                is_partial: true,
+            },
+        )
+        .expect("upsert partial");
+        db.transcript_chunk_upsert_stream_chunk(
+            &stream_cid,
+            NewTranscriptChunk {
+                session_id: sid.clone(),
+                speaker: "interviewer".to_string(),
+                text: "partial final text".to_string(),
+                start_sec: 0.0,
+                end_sec: 1.0,
+                is_partial: false,
+            },
+        )
+        .expect("upsert final");
+        let upserted = db
+            .transcript_chunk_get(&stream_cid)
+            .expect("get")
+            .expect("row");
+        assert!(!upserted.is_partial);
+        assert_eq!(upserted.text, "partial final text");
+
         db.cost_event_insert(NewCostEvent {
             session_id: sid.clone(),
             provider: "litellm".to_string(),
@@ -224,7 +256,7 @@ mod tests {
         assert_eq!(s.status, SessionStatus::Live);
 
         let chunks = db.transcript_chunks_list_for_session(&sid).expect("chunks");
-        assert_eq!(chunks.len(), 1);
+        assert_eq!(chunks.len(), 2);
 
         let qs = db.detected_questions_list_for_session(&sid).expect("qs");
         assert_eq!(qs.len(), 1);

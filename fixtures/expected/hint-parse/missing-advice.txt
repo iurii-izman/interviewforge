@@ -1,0 +1,5 @@
+[TYPE] Behavioral
+
+[ANSWER]
+• only bullets
+• no advice section

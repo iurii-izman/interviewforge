@@ -18,7 +18,7 @@ SQLite persistence for transcripts, cost rows, etc. remains in separate commands
 
 All events are **internally tagged** with `kind` (camelCase variant names).
 
-- **Transcript:** `partialChunk`, `finalChunk`, `cleared`
+- **Transcript:** `partialChunk`, `finalChunk`, `questionDetected` (после вставки в `detected_question`), `cleared`
 - **Hint:** `answerDelta`, `adviceDelta`, `segmentComplete`, `hintComplete`
 - **Cost:** `sessionTotal`, `lineItem`
 - **Status:** `phase` — `phase`, `detail`, `provider`, `model` (strings or null)
@@ -34,6 +34,27 @@ await invoke("stream_emit_demo_fixture");
 ```
 
 Run under **`pnpm tauri dev`** so `Channel` IPC is available.
+
+В MVP-shell экран **Live** регистрирует те же четыре канала при монтировании и может вызвать `stream_emit_demo_fixture` для проверки UI без отдельной вкладки «Стримы».
+
+## Mock transcript engine (Milestone 7)
+
+| Команда | Роль |
+|--------|------|
+| `mock_transcript_engine_start` | `{ sessionId }` — фоновый поток: partial/final в канал `transcript`, фазы в `status`, опционально строка стоимости в `cost`; строки пишутся в SQLite `transcript_chunk` (upsert по `chunk_id`). |
+| `mock_transcript_engine_stop` | Кооперативная остановка между репликами. |
+
+По завершении или отмене в канал статуса уходит `phase: listening`, `detail: mock_engine_idle` (константа `MOCK_ENGINE_IDLE_DETAIL` в `contracts.ts` / Rust `mock_transcript::MOCK_ENGINE_IDLE_DETAIL`). Разрешение: `allow-interviewforge-mock`.
+
+## Deepgram STT (Milestone 8)
+
+| Команда | Роль |
+|--------|------|
+| `deepgram_stt_start` | `{ sessionId, wasapiLoopback?: boolean }` — фоновый поток + async WebSocket: partial/final в `transcript`, фазы в `status`, upsert в SQLite как у mock. При `wasapiLoopback: true` (только Windows) дополнительный поток пишет в тот же PCM-канал, что и `deepgram_stt_push_pcm` (WASAPI shared loopback → mono 16 kHz PCM16 LE). Не стартует, если уже идёт mock STT. |
+| `deepgram_stt_stop` | Остановка: закрытие канала аудио, закрытие сокета, сброс флагов. |
+| `deepgram_stt_push_pcm` | `{ pcm: number[] }` — кадры PCM16 little-endian, mono, 16 kHz (до WASAPI источник — только ручной/внешний push). |
+
+По завершении воркера (успех, отмена, исчерпание reconnect): `phase: listening`, `detail: deepgram_session_idle` (`DEEPGRAM_SESSION_IDLE_DETAIL` / `deepgram_stt::DEEPGRAM_SESSION_IDLE_DETAIL`). Разрешение: `allow-interviewforge-deepgram`.
 
 ## Capability
 
