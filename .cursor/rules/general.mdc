@@ -1,0 +1,13 @@
+---
+description: General project rules for InterviewForge
+globs:
+  - "**/*"
+alwaysApply: true
+---
+InterviewForge is a Windows-first, local-first Tauri 2 desktop app.
+
+Do not introduce stealth, anti-proctoring, invisible overlay, or anti-screen-share functionality or language.
+Do not claim measured performance unless it is benchmarked.
+Keep the MVP structure flat and avoid speculative abstractions.
+Use typed contracts, deterministic behavior, and explicit error states.
+Keep changes aligned with the current spec and task milestone.

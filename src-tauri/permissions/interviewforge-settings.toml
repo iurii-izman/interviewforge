@@ -1,0 +1,10 @@
+[[permission]]
+identifier = "allow-interviewforge-settings"
+description = "Load/save app settings (non-secret JSON) and manage API keys in the OS credential vault."
+commands.allow = [
+  "load_app_settings",
+  "save_app_settings",
+  "credential_present",
+  "save_credential",
+  "delete_credential",
+]

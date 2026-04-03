@@ -1,0 +1,14 @@
+---
+description: Rust backend rules for InterviewForge
+globs:
+  - "src-tauri/**/*.rs"
+alwaysApply: false
+---
+Use idiomatic Rust.
+Prefer Result<T, E> and typed errors.
+Do not use unwrap() or expect() in production paths.
+Keep provider integrations behind clear interfaces.
+Never store secrets in SQLite.
+Design transcript and hint pipelines for typed streaming updates.
+Prefer Tauri channels over generic events for transcript and hint streaming.
+Run fmt, clippy and tests before completing a milestone.

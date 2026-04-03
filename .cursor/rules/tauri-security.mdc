@@ -1,0 +1,13 @@
+---
+description: Tauri security and privacy rules for InterviewForge
+globs:
+  - "src-tauri/**/*"
+  - "src/**/*.ts"
+  - "src/**/*.tsx"
+alwaysApply: false
+---
+Keep Tauri capabilities explicit and minimal.
+Do not broaden permissions unless required by the current milestone.
+Treat every command and plugin as a security boundary.
+No secrets in logs, exports or debug dumps.
+Privacy wording must stay accurate: local storage by default, provider processing for STT and LLM calls.

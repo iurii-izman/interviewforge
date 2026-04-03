@@ -1,0 +1,13 @@
+---
+description: Solid.js UI rules for InterviewForge
+globs:
+  - "src/**/*.ts"
+  - "src/**/*.tsx"
+alwaysApply: false
+---
+Use Solid.js patterns that preserve reactivity.
+Optimize for streaming UI and small, stable state.
+Keep UI concise and information-dense.
+Mandatory signals must stay visible: status, provider/model, cost.
+Do not bury emergency controls.
+Avoid long prose in live hint surfaces.

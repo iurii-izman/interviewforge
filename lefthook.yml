@@ -1,0 +1,11 @@
+pre-commit:
+  parallel: true
+  commands:
+    repo-structure:
+      run: just check-structure
+
+pre-push:
+  parallel: false
+  commands:
+    verify:
+      run: just verify

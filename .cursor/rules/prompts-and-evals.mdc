@@ -1,0 +1,14 @@
+---
+description: Prompt and evaluation rules for InterviewForge
+globs:
+  - "prompts/**/*.md"
+  - "docs/**/*.md"
+  - "fixtures/**/*"
+alwaysApply: false
+---
+Prompts are versioned artifacts.
+Keep live mode outputs short and structured.
+Prefer grounded user context over generic advice.
+Do not invent metrics, achievements or facts.
+Preserve stable output contracts for TYPE, ANSWER and ADVICE.
+When prompt behavior changes, update fixtures or evaluation notes.
