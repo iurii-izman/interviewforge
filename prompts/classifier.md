@@ -13,3 +13,7 @@ You classify **one current transcript line** from a job interview. Earlier lines
 - Current: "How would you prioritize?" → QUESTION
 - Current: "Thanks, that makes sense." → NOT
 - Current: "Tell me about a conflict you resolved." → QUESTION
+
+## Runtime user message (Milestone 11+)
+
+The app may append a short **Session hint** line after the prior-lines context (role/company only, non-secret). Treat it as weak background; the **Current line** is always the primary signal.

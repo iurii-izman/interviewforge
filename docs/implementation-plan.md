@@ -99,6 +99,12 @@ Implementation proceeds by milestone:
 - **Промпты:** общий резолвер `prompt_paths.rs` + managed `PromptsRoot` в setup; `classifier.md` / `hint.md` как file-based контракты.
 - **Observability:** `observability.rs` — `on_llm_completed` как точка для Langfuse без сетевого кода в M10.
 
+## Context builder (Milestone 11)
+
+- **Rust:** `context_builder.rs` — единая сборка user-context для `llm_run_hint` (fast vs deep — разные char-budget константы) и укороченный путь для Stage C (`build_classifier_user_content`).
+- **Источники:** профиль сессии, STAR cards (эвристический score), последние Q&A из `detected_question` + последний `ai_response`, хвост финального транскрипта; порядок секций фиксирован; пустые данные → `(none)`.
+- **Документация:** `docs/context-builder.md`.
+
 ## Observability rollout
 
 - Promptfoo: active now for prompt and output-contract baseline checks

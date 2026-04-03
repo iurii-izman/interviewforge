@@ -60,7 +60,7 @@ Run under **`pnpm tauri dev`** so `Channel` IPC is available.
 
 | Команда | Роль |
 |--------|------|
-| `llm_run_hint` | `{ sessionId, detectedQuestionId, deepThink }` — blocking HTTP к LiteLLM `/v1/chat/completions`; шлёт `thinking` / `listening` в `status`, чанки в `hint`, `lineItem` + `sessionTotal` в `cost`; пишет `ai_response` и `cost_event` в SQLite. Требует зарегистрированные каналы стримов и `PromptsRoot` из setup. Разрешение: `allow-interviewforge-llm`. |
+| `llm_run_hint` | `{ sessionId, detectedQuestionId, deepThink }` — blocking HTTP к LiteLLM `/v1/chat/completions`; user-context собирает `context_builder` (профиль, STAR, Q&A, хвост транскрипта — см. `docs/context-builder.md`); шлёт `thinking` / `listening` в `status`, чанки в `hint`, `lineItem` + `sessionTotal` в `cost`; пишет `ai_response` и `cost_event` в SQLite. Требует зарегистрированные каналы стримов и `PromptsRoot` из setup. Разрешение: `allow-interviewforge-llm`. |
 
 ## Capability
 

@@ -1,4 +1,15 @@
-//! Optional observability hooks. Langfuse/Sentry stay off the critical path (see `docs/langfuse.md`).
+//! Optional observability hooks. Langfuse/Sentry stay off the critical path (see docs).
+
+use std::borrow::Cow;
+use std::time::Duration;
+
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine;
+use chrono::Utc;
+use reqwest::blocking::Client;
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use serde_json::json;
+use uuid::Uuid;
 
 /// Metadata for one completed LLM call (SQLite persistence + future Langfuse spans).
 #[derive(Debug, Clone)]
@@ -14,18 +25,133 @@ pub struct LlmObservation {
     pub estimated_cost_usd: f64,
 }
 
+fn non_empty_env(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn runtime_environment() -> String {
+    if cfg!(debug_assertions) {
+        "development".to_string()
+    } else {
+        "production".to_string()
+    }
+}
+
+pub fn init_runtime() {
+    if let Some(dsn) = non_empty_env("SENTRY_DSN") {
+        let guard = sentry::init((
+            dsn,
+            sentry::ClientOptions {
+                release: option_env!("CARGO_PKG_VERSION").map(|v| Cow::Owned(v.to_string())),
+                environment: Some(Cow::Owned(runtime_environment())),
+                ..Default::default()
+            },
+        ));
+        std::mem::forget(guard);
+    }
+}
+
+fn emit_langfuse_async(obs: LlmObservation) {
+    let Some(public_key) = non_empty_env("LANGFUSE_PUBLIC_KEY") else {
+        return;
+    };
+    let Some(secret_key) = non_empty_env("LANGFUSE_SECRET_KEY") else {
+        return;
+    };
+    let Some(base_url) = non_empty_env("LANGFUSE_BASE_URL") else {
+        return;
+    };
+
+    std::thread::spawn(move || {
+        let now = Utc::now().to_rfc3339();
+        let trace_id = Uuid::new_v4().to_string();
+        let generation_id = Uuid::new_v4().to_string();
+        let auth = format!(
+            "Basic {}",
+            BASE64_STANDARD.encode(format!("{public_key}:{secret_key}"))
+        );
+        let endpoint = format!("{}/api/public/ingestion", base_url.trim_end_matches('/'));
+        let total_tokens = obs.prompt_tokens.saturating_add(obs.completion_tokens);
+
+        let payload = json!({
+            "batch": [
+                {
+                    "id": Uuid::new_v4().to_string(),
+                    "timestamp": now,
+                    "type": "trace-create",
+                    "body": {
+                        "id": trace_id,
+                        "timestamp": now,
+                        "name": obs.path_type,
+                        "sessionId": obs.session_id,
+                        "environment": runtime_environment(),
+                        "metadata": {
+                            "provider": obs.provider,
+                            "model": obs.model,
+                            "pathType": obs.path_type,
+                            "detectedQuestionId": obs.detected_question_id,
+                        }
+                    }
+                },
+                {
+                    "id": Uuid::new_v4().to_string(),
+                    "timestamp": now,
+                    "type": "generation-create",
+                    "body": {
+                        "id": generation_id,
+                        "traceId": trace_id,
+                        "name": obs.path_type,
+                        "startTime": now,
+                        "completionStartTime": now,
+                        "endTime": now,
+                        "model": obs.model,
+                        "environment": runtime_environment(),
+                        "usage": {
+                            "promptTokens": obs.prompt_tokens,
+                            "completionTokens": obs.completion_tokens,
+                            "totalTokens": total_tokens
+                        },
+                        "costDetails": {
+                            "total": obs.estimated_cost_usd
+                        },
+                        "metadata": {
+                            "provider": obs.provider,
+                            "pathType": obs.path_type,
+                            "detectedQuestionId": obs.detected_question_id,
+                        }
+                    }
+                }
+            ]
+        });
+
+        let client = match Client::builder().timeout(Duration::from_secs(3)).build() {
+            Ok(c) => c,
+            Err(_) => return,
+        };
+
+        let send_result = client
+            .post(endpoint)
+            .header(CONTENT_TYPE, "application/json")
+            .header(AUTHORIZATION, auth)
+            .json(&payload)
+            .send();
+
+        if let Err(err) = send_result {
+            sentry::capture_message(
+                &format!("Langfuse ingestion failed: {err}"),
+                sentry::Level::Warning,
+            );
+        }
+    });
+}
+
 /// Called after tokens/cost are known and rows are written. No secrets; no required network I/O in M10.
 ///
 /// When Langfuse is enabled (env vars set outside the repo), this is the single extension point to attach
 /// traces without refactoring the LiteLLM client.
 pub fn on_llm_completed(obs: &LlmObservation) {
-    let _ = obs;
-    if std::env::var("LANGFUSE_PUBLIC_KEY")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .is_none()
-    {
-        return;
-    }
-    // Milestone 10: intentionally no HTTP client — avoids partial/broken Langfuse wiring.
+    emit_langfuse_async(obs.clone());
 }

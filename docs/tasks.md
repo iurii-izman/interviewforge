@@ -70,9 +70,10 @@
 
 ## Milestone 11. Context Builder
 
-- retrieve relevant story cards
-- add domain profile and recent Q&A packing
-- enforce token budget discipline
+- [x] retrieve relevant story cards (heuristic scoring + char budgets)
+- [x] add domain profile and recent Q&A packing (`context_builder.rs`, stable section order)
+- [x] enforce budget discipline (explicit `budgets::*` constants; fast vs deep)
+- [x] Stage C uses bounded builder path when DB available (`build_classifier_user_content`)
 
 ## Milestone 12. Hint Generation
 

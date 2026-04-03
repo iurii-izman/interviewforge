@@ -1,4 +1,5 @@
 mod commands;
+mod context_builder;
 mod credentials;
 mod data_commands;
 pub mod db;
@@ -28,6 +29,8 @@ use crate::prompt_paths::PromptsRoot;
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
+            crate::observability::init_runtime();
+
             let db = db::Db::open_default_path().map_err(|e| {
                 std::io::Error::other(format!(
                     "InterviewForge: не удалось открыть базу данных: {e}"

@@ -7,7 +7,9 @@ use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::context_builder;
 use crate::credentials::{self, CredentialSlot};
+use crate::db::Db;
 use crate::question_detector::{StageCCallMeta, StageCClassifier, StageCOutcome};
 use crate::settings::AppSettings;
 
@@ -234,20 +236,21 @@ pub struct LitellmStageC {
 impl StageCClassifier for LitellmStageC {
     fn classify(
         &self,
-        _session_id: &str,
+        session_id: &str,
         context: &[String],
         text: &str,
     ) -> Option<(StageCOutcome, StageCCallMeta)> {
         let snapshot = load_routing_snapshot().ok()?;
         let template = std::fs::read_to_string(self.prompts_dir.join("classifier.md")).ok()?;
-        let ctx_block = if context.is_empty() {
-            "(none)".to_string()
+        let user = if !session_id.is_empty() {
+            if let Ok(db) = Db::open_default_path() {
+                context_builder::build_classifier_user_content(&db, session_id, context, text)
+            } else {
+                fallback_classifier_user(context, text)
+            }
         } else {
-            context.join("\n---\n")
+            fallback_classifier_user(context, text)
         };
-        let user = format!(
-            "Context (previous final lines, oldest first):\n{ctx_block}\n\nCurrent line:\n{text}"
-        );
 
         let messages = [
             ChatMessage {
@@ -279,6 +282,17 @@ impl StageCClassifier for LitellmStageC {
         };
         Some((outcome, meta))
     }
+}
+
+fn fallback_classifier_user(prior_final_lines: &[String], current_line: &str) -> String {
+    let ctx_block = if prior_final_lines.is_empty() {
+        "(none)".to_string()
+    } else {
+        prior_final_lines.join("\n---\n")
+    };
+    format!(
+        "Context (previous final lines, oldest first):\n{ctx_block}\n\nCurrent line:\n{current_line}"
+    )
 }
 
 fn find_bytes_ci(hay: &[u8], needle: &[u8]) -> Option<usize> {

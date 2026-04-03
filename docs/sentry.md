@@ -12,7 +12,11 @@ Primary uses:
 
 ## Current status
 
-Local environment variables are prepared outside the repository.
+Rust/Tauri runtime initialization is active in `src-tauri/src/observability.rs` and called from app setup in `src-tauri/src/lib.rs`.
+
+- if `SENTRY_DSN` is present, the native runtime initializes Sentry on startup
+- if `SENTRY_DSN` is absent, the app behaves normally with no monitoring side effects
+- Langfuse transport failures are reported to Sentry as warnings when Sentry is active
 
 Secrets must never be committed.
 
@@ -25,19 +29,15 @@ Secrets must never be committed.
 
 ## Integration timing
 
-Planned activation:
+Initial Rust-side activation is done now.
 
-- after runtime flows are mature enough to generate useful signals
-- target window: `Milestone 12` to `Milestone 16`
+Frontend capture and release automation are still later-stage tasks.
 
-Why:
+## Integration points
 
-- before real runtime behavior exists, Sentry mostly captures setup noise
-
-## Planned integration points
-
-- frontend app shell
-- Tauri/Rust error boundaries
+- Tauri/Rust startup and runtime reporting
+- Langfuse transport warning capture when enabled
+- frontend app shell later
 - release metadata later
 
 ## Rules
@@ -45,4 +45,3 @@ Why:
 - no DSN or tokens in repo
 - local development must not break if Sentry is disabled
 - avoid alert noise before the app has real end-to-end flows
-

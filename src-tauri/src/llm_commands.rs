@@ -7,7 +7,8 @@ use serde::Deserialize;
 use tauri::State;
 use uuid::Uuid;
 
-use crate::db::{Db, DbError, NewAiResponse, NewCostEvent, SessionStatus, TranscriptChunk};
+use crate::context_builder;
+use crate::db::{Db, NewAiResponse, NewCostEvent, SessionStatus};
 use crate::litellm::{
     post_chat_completion, split_hint_sections, ChatCompletionResult, ChatMessage,
     LlmRoutingSnapshot, PROVIDER_LITELLM,
@@ -53,28 +54,6 @@ fn strip_section_header(body: &str, header: &str) -> String {
     } else {
         t.to_string()
     }
-}
-
-fn recent_final_transcript_lines(db: &Db, session_id: &str, limit: usize) -> Result<Vec<String>, DbError> {
-    let mut chunks: Vec<TranscriptChunk> = db
-        .transcript_chunks_list_for_session(session_id)?
-        .into_iter()
-        .filter(|c| !c.is_partial)
-        .collect();
-    chunks.sort_by(|a, b| {
-        a.start_sec
-            .partial_cmp(&b.start_sec)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    Ok(chunks
-        .into_iter()
-        .rev()
-        .take(limit)
-        .map(|c| format!("[{}] {}", c.speaker, c.text))
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect())
 }
 
 fn send_hint_text_chunks(
@@ -162,20 +141,17 @@ fn run_hint_core(
         format!("(файл домена «{domain_basename}» не прочитан — проверьте prompts/)")
     });
 
-    let recent = recent_final_transcript_lines(db, sid, 5).map_err(|e| e.to_string())?;
-    let transcript_block = if recent.is_empty() {
-        "(нет финальных строк)".to_string()
-    } else {
-        recent.join("\n")
-    };
+    let context_builder::AssembledUserContext { text: user, .. } = context_builder::build_hint_user_context(
+        db,
+        &session,
+        dqid,
+        &dq.normalized_text,
+        params.deep_think,
+    )
+    .map_err(|e| e.to_string())?;
 
     let system = format!(
         "{domain_body}\n\n---\nИнструкции live-подсказки (hint.md):\n{hint_template}"
-    );
-
-    let user = format!(
-        "## Вопрос (нормализованный)\n{}\n\n## Недавний финальный транскрипт\n{}\n\nСформируй ответ строго в формате секций [TYPE], [ANSWER], [ADVICE] из hint.md.",
-        dq.normalized_text, transcript_block
     );
 
     let model = if params.deep_think {
