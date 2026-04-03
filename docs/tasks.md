@@ -62,11 +62,11 @@
 
 ## Milestone 10. LiteLLM Integration
 
-- add routing config
-- implement fast hint path
-- implement deep think path
-- persist cost and model metadata
-- connect Langfuse once the live LLM path exists
+- [x] add routing config (settings + keyring + defaults in `litellm.rs`)
+- [x] implement fast hint path (`llm_run_hint` + `hint.md` + domain prompt)
+- [x] implement deep think path (same command, `deepThink: true`, separate model + `llm_deep_think` cost type)
+- [x] persist cost and model metadata (`cost_event`, `ai_response`, stream line items)
+- [x] Stage C classifier via LiteLLM + `classifier.md`; Langfuse hook stub (`observability.rs`) for next step
 
 ## Milestone 11. Context Builder
 

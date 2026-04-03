@@ -3,6 +3,7 @@ export type AppSettingsDto = {
   litellmBaseUrl: string;
   defaultHintModel: string;
   defaultClassifierModel: string;
+  defaultDeepThinkModel: string;
   primaryLanguage: string;
 };
 

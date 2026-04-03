@@ -7,7 +7,7 @@ use serde::Deserialize;
 use tauri::State;
 use uuid::Uuid;
 
-use crate::db::{Db, NewAiResponse, NewCostEvent, SessionStatus, TranscriptChunk};
+use crate::db::{Db, DbError, NewAiResponse, NewCostEvent, SessionStatus, TranscriptChunk};
 use crate::litellm::{
     post_chat_completion, split_hint_sections, ChatCompletionResult, ChatMessage,
     LlmRoutingSnapshot, PROVIDER_LITELLM,

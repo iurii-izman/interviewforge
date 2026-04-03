@@ -47,6 +47,11 @@ export default function LiveShell() {
   const [hint, setHint] = createSignal<HintBuffers>(initialHintBuffers());
   const [cost, setCost] = createSignal<CostUiState>(initialCostState());
   const [status, setStatus] = createSignal<StatusUiState>(initialStatusState());
+  const [lastDetectedQuestion, setLastDetectedQuestion] = createSignal<{
+    detectedQuestionId: string;
+    sessionId: string;
+  } | null>(null);
+  const [hintBusy, setHintBusy] = createSignal(false);
 
   let chT: Channel<TranscriptStreamEvent> | undefined;
   let chH: Channel<HintStreamEvent> | undefined;
@@ -58,6 +63,7 @@ export default function LiveShell() {
     setHint(initialHintBuffers());
     setCost(initialCostState());
     setStatus(initialStatusState());
+    setLastDetectedQuestion(null);
   }
 
   async function loadSessionsForProfile(profileId: string) {
@@ -93,6 +99,12 @@ export default function LiveShell() {
   async function registerChannels() {
     chT = new Channel<TranscriptStreamEvent>((msg) => {
       setLines((prev) => applyTranscriptEvent(prev, msg));
+      if (msg.kind === "questionDetected") {
+        setLastDetectedQuestion({
+          detectedQuestionId: msg.detectedQuestionId,
+          sessionId: msg.sessionId,
+        });
+      }
     });
     chH = new Channel<HintStreamEvent>((msg) => {
       setHint((prev) => applyHintEvent(prev, msg));
@@ -192,6 +204,27 @@ export default function LiveShell() {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function runLlmHint(deepThink: boolean) {
+    const sid = sessionId().trim();
+    const det = lastDetectedQuestion();
+    if (!streamsReady() || !sid || !det || det.sessionId !== sid) {
+      return;
+    }
+    setHintBusy(true);
+    setError(null);
+    try {
+      await invoke("llm_run_hint", {
+        sessionId: sid,
+        detectedQuestionId: det.detectedQuestionId,
+        deepThink,
+      });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setHintBusy(false);
     }
   }
 
@@ -311,6 +344,12 @@ export default function LiveShell() {
     !mockRunning() &&
     !deepgramRunning() &&
     !busy();
+  const canRequestLlmHint =
+    streamsReady() &&
+    sessionId().trim().length > 0 &&
+    lastDetectedQuestion()?.sessionId === sessionId().trim() &&
+    !hintBusy();
+
   const canDeepgram =
     streamsReady() &&
     sessionId().trim().length > 0 &&
@@ -375,7 +414,10 @@ export default function LiveShell() {
                 <select
                   class="field-input"
                   value={sessionId()}
-                  onChange={(ev) => setSessionId(ev.currentTarget.value)}
+                  onChange={(ev) => {
+                  setSessionId(ev.currentTarget.value);
+                  setLastDetectedQuestion(null);
+                }}
                 >
                   <For each={sessions()}>
                     {(s) => (
@@ -469,6 +511,10 @@ export default function LiveShell() {
           answer={hint().answer}
           advice={hint().advice}
           providerLabel={providerMini()}
+          canRequestHint={canRequestLlmHint}
+          hintBusy={hintBusy()}
+          onFastHint={() => void runLlmHint(false)}
+          onDeepThink={() => void runLlmHint(true)}
         />
       </div>
 

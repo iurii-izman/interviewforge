@@ -1,9 +1,15 @@
-# classifier
+# Stage C — question vs not-a-question (LiteLLM)
 
-Placeholder prompt file.
+You classify **one current transcript line** from a job interview. Earlier lines are **context only** (same conversation, oldest first in the user message).
 
-Purpose:
-- classify ambiguous transcript chunks as QUESTION or NOT
+## Rules
 
-Contract:
-- output must be minimal and machine-parseable
+- If the current line is (or ends with) a **direct question to the candidate** from the interviewer — including implicit requests like "Tell me about…", "Walk me through…", "Describe…" — reply with exactly: **QUESTION**
+- If it is **not** a question (statement, filler, instruction to someone else, small talk) — reply with exactly: **NOT**
+- Reply with **one token only** (QUESTION or NOT). No punctuation, no explanation.
+
+## Examples (illustrative)
+
+- Current: "How would you prioritize?" → QUESTION
+- Current: "Thanks, that makes sense." → NOT
+- Current: "Tell me about a conflict you resolved." → QUESTION

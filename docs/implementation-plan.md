@@ -91,6 +91,14 @@ Implementation proceeds by milestone:
 - **Поток:** `TranscriptStreamEvent::QuestionDetected` (id строки БД, `confidence`, `detectionStage` = `A` \| `B` \| `C`); UI подсвечивает реплику по `chunkId`.
 - **Демо:** `stream_emit_demo_fixture` шлёт синтетический `questionDetected` для проверки панели транскрипта.
 
+## LiteLLM router (Milestone 10)
+
+- **Rust:** `litellm.rs` — OpenAI-совместимый `POST …/v1/chat/completions` (blocking `reqwest`); маршрутизация моделей из `settings.json` + дефолты Haiku/Sonnet; ключ из keyring (`CredentialSlot::LitellmApiKey`), опционально.
+- **Команды:** `llm_run_hint` (`llm_commands.rs`) — fast / Deep Think, стрим в `hint` + `cost` + `status`, строки `ai_response` / `cost_event`, сумма сессии через `cost_events_sum_usd_for_session`.
+- **Stage C:** `LitellmStageC` в mock + Deepgram после финала чанка; `cost_event` с `event_type = llm_classifier` при успешном вызове.
+- **Промпты:** общий резолвер `prompt_paths.rs` + managed `PromptsRoot` в setup; `classifier.md` / `hint.md` как file-based контракты.
+- **Observability:** `observability.rs` — `on_llm_completed` как точка для Langfuse без сетевого кода в M10.
+
 ## Observability rollout
 
 - Promptfoo: active now for prompt and output-contract baseline checks

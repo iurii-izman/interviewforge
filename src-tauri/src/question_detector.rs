@@ -5,7 +5,7 @@ use tauri::ipc::Channel;
 
 use crate::db::{Db, DbError, NewCostEvent, NewDetectedQuestion};
 use crate::observability::{on_llm_completed, LlmObservation};
-use crate::stream_events::TranscriptStreamEvent;
+use crate::stream_events::{CostStreamEvent, TranscriptStreamEvent};
 
 // --- Stage A ----------------------------------------------------------------
 
@@ -206,8 +206,9 @@ pub trait StageCClassifier: Send + Sync {
     ) -> Option<(StageCOutcome, StageCCallMeta)>;
 }
 
-/// Placeholder until LiteLLM + `classifier.md` are wired.
+/// Placeholder for tests or builds that disable Stage C LLM calls.
 #[derive(Debug, Clone, Copy, Default)]
+#[allow(dead_code)]
 pub struct NoopStageC;
 
 impl StageCClassifier for NoopStageC {
@@ -288,6 +289,7 @@ fn recent_final_texts(
 pub fn on_final_chunk<C: StageCClassifier + ?Sized>(
     db: &Db,
     tx: &Channel<TranscriptStreamEvent>,
+    cost_tx: Option<&Channel<CostStreamEvent>>,
     session_id: &str,
     chunk_id: &str,
     text: &str,
@@ -318,6 +320,23 @@ pub fn on_final_chunk<C: StageCClassifier + ?Sized>(
                             event_type: "llm_classifier".into(),
                             amount_usd: meta.estimated_cost_usd,
                         });
+                        if let Some(ch) = cost_tx {
+                            let total = db
+                                .cost_events_sum_usd_for_session(session_id)
+                                .unwrap_or(0.0);
+                            let _ = ch.send(CostStreamEvent::LineItem {
+                                session_id: session_id.into(),
+                                amount_usd: meta.estimated_cost_usd,
+                                event_type: "llm_classifier".into(),
+                                provider: meta.provider.clone(),
+                                model: meta.model.clone(),
+                            });
+                            let _ = ch.send(CostStreamEvent::SessionTotal {
+                                session_id: session_id.into(),
+                                total_usd: total,
+                                currency: "USD".into(),
+                            });
+                        }
                         on_llm_completed(&LlmObservation {
                             path_type: "classifier",
                             session_id: session_id.into(),

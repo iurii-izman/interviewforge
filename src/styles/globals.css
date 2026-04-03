@@ -672,6 +672,13 @@ body {
   color: #9aa0a6;
 }
 
+.hint-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
 .live-control-bar {
   display: flex;
   flex-direction: column;

@@ -56,6 +56,12 @@ Run under **`pnpm tauri dev`** so `Channel` IPC is available.
 
 По завершении воркера (успех, отмена, исчерпание reconnect): `phase: listening`, `detail: deepgram_session_idle` (`DEEPGRAM_SESSION_IDLE_DETAIL` / `deepgram_stt::DEEPGRAM_SESSION_IDLE_DETAIL`). Разрешение: `allow-interviewforge-deepgram`.
 
+## LiteLLM hint path (Milestone 10)
+
+| Команда | Роль |
+|--------|------|
+| `llm_run_hint` | `{ sessionId, detectedQuestionId, deepThink }` — blocking HTTP к LiteLLM `/v1/chat/completions`; шлёт `thinking` / `listening` в `status`, чанки в `hint`, `lineItem` + `sessionTotal` в `cost`; пишет `ai_response` и `cost_event` в SQLite. Требует зарегистрированные каналы стримов и `PromptsRoot` из setup. Разрешение: `allow-interviewforge-llm`. |
+
 ## Capability
 
 `allow-interviewforge-streams` in `permissions/interviewforge-streams.toml`, enabled in `capabilities/default.json`.

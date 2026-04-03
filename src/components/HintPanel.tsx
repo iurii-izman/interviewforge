@@ -5,6 +5,10 @@ export default function HintPanel(props: {
   answer: string;
   advice: string;
   providerLabel: string | null;
+  canRequestHint?: boolean;
+  hintBusy?: boolean;
+  onFastHint?: () => void;
+  onDeepThink?: () => void;
 }) {
   return (
     <section class="live-panel live-panel-hint" aria-label="Подсказка">
@@ -39,9 +43,33 @@ export default function HintPanel(props: {
           </Show>
         </div>
       </div>
-      <p class="hint-actions-note">
-        Кнопки «Перегенерировать» и «Deep Think» подключатся вместе с LiteLLM.
-      </p>
+      <Show
+        when={props.onFastHint && props.onDeepThink}
+        fallback={
+          <p class="hint-actions-note">
+            Запустите mock или Deepgram и дождитесь маркера вопроса — затем можно запросить подсказку (нужен LiteLLM).
+          </p>
+        }
+      >
+        <div class="hint-actions-row">
+          <button
+            type="button"
+            class="btn-primary"
+            disabled={!props.canRequestHint || props.hintBusy}
+            onClick={() => props.onFastHint?.()}
+          >
+            Подсказка (fast)
+          </button>
+          <button
+            type="button"
+            class="shell-btn-add"
+            disabled={!props.canRequestHint || props.hintBusy}
+            onClick={() => props.onDeepThink?.()}
+          >
+            Deep Think
+          </button>
+        </div>
+      </Show>
     </section>
   );
 }

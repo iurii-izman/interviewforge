@@ -92,6 +92,7 @@ fn sleep_or_cancel(cancel: &AtomicBool, ms: u64) {
 fn emit_partial_final(
     db: &Db,
     t: &tauri::ipc::Channel<TranscriptStreamEvent>,
+    c: Option<&tauri::ipc::Channel<CostStreamEvent>>,
     cancel: &AtomicBool,
     session_id: &str,
     chunk_id: &str,
@@ -163,6 +164,7 @@ fn emit_partial_final(
     if let Err(e) = crate::question_detector::on_final_chunk(
         db,
         t,
+        c,
         session_id,
         chunk_id,
         final_text,
@@ -204,6 +206,7 @@ fn run_mock_loop(
     match emit_partial_final(
         &db,
         &t,
+        c.as_ref(),
         &cancel,
         &session_id,
         &id1,
@@ -239,6 +242,7 @@ fn run_mock_loop(
     match emit_partial_final(
         &db,
         &t,
+        c.as_ref(),
         &cancel,
         &session_id,
         &id2,
@@ -281,6 +285,7 @@ fn run_mock_loop(
     match emit_partial_final(
         &db,
         &t,
+        c.as_ref(),
         &cancel,
         &session_id,
         &id3,

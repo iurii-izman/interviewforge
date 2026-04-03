@@ -17,6 +17,8 @@ Local environment variables are prepared outside the repository.
 
 Secrets must never be committed.
 
+After Milestone 10, the Rust hook `on_llm_completed` in `src-tauri/src/observability.rs` is the preferred place to emit Langfuse spans once a client is added (optional; must not block hint/classifier paths).
+
 ## Required local variables
 
 - `LANGFUSE_PUBLIC_KEY`

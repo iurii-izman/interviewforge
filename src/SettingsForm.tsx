@@ -12,6 +12,7 @@ export default function SettingsForm() {
   const [litellmBaseUrl, setLitellmBaseUrl] = createSignal("");
   const [defaultHintModel, setDefaultHintModel] = createSignal("");
   const [defaultClassifierModel, setDefaultClassifierModel] = createSignal("");
+  const [defaultDeepThinkModel, setDefaultDeepThinkModel] = createSignal("");
   const [primaryLanguage, setPrimaryLanguage] = createSignal<"ru" | "en">("ru");
   const [schemaVersion, setSchemaVersion] = createSignal(1);
 
@@ -40,6 +41,7 @@ export default function SettingsForm() {
       setLitellmBaseUrl(s.litellmBaseUrl);
       setDefaultHintModel(s.defaultHintModel);
       setDefaultClassifierModel(s.defaultClassifierModel);
+      setDefaultDeepThinkModel(s.defaultDeepThinkModel);
       setPrimaryLanguage(s.primaryLanguage === "en" ? "en" : "ru");
       await refreshPresence();
     } catch (e) {
@@ -55,6 +57,7 @@ export default function SettingsForm() {
       litellmBaseUrl: litellmBaseUrl(),
       defaultHintModel: defaultHintModel(),
       defaultClassifierModel: defaultClassifierModel(),
+      defaultDeepThinkModel: defaultDeepThinkModel(),
       primaryLanguage: primaryLanguage(),
     };
   }
@@ -152,6 +155,18 @@ export default function SettingsForm() {
               type="text"
               value={defaultClassifierModel()}
               onInput={(ev) => setDefaultClassifierModel(ev.currentTarget.value)}
+              autocomplete="off"
+            />
+          </label>
+
+          <label class="field">
+            <span class="field-label">Модель Deep Think (по умолчанию)</span>
+            <input
+              class="field-input"
+              type="text"
+              value={defaultDeepThinkModel()}
+              onInput={(ev) => setDefaultDeepThinkModel(ev.currentTarget.value)}
+              placeholder="например claude-sonnet-4-6-20250514"
               autocomplete="off"
             />
           </label>

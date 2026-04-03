@@ -21,7 +21,7 @@ use crate::credentials::{self, CredentialSlot};
 use crate::db::{Db, NewTranscriptChunk, SessionStatus};
 use crate::settings;
 use crate::prompt_paths::PromptsRoot;
-use crate::stream_events::{StatusStreamEvent, TranscriptStreamEvent};
+use crate::stream_events::{CostStreamEvent, StatusStreamEvent, TranscriptStreamEvent};
 use crate::stream_hub::SharedStreamHub;
 
 /// Status `detail` when the Deepgram worker exits (success, cancel, or give up on reconnect).
@@ -195,6 +195,7 @@ async fn handle_server_text(
     text: &str,
     session_id: &str,
     t: &tauri::ipc::Channel<TranscriptStreamEvent>,
+    c: Option<&tauri::ipc::Channel<CostStreamEvent>>,
     s: &tauri::ipc::Channel<StatusStreamEvent>,
     active_chunk: &mut Option<String>,
     prompts_dir: &PathBuf,
@@ -265,6 +266,7 @@ async fn handle_server_text(
             let cid = id.clone();
             let txt = transcript.clone();
             let tc = t.clone();
+            let cc = c.cloned();
             let pd = prompts_dir.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 match Db::open_path(db_path) {
@@ -273,6 +275,7 @@ async fn handle_server_text(
                         if let Err(e) = crate::question_detector::on_final_chunk(
                             &db,
                             &tc,
+                            cc.as_ref(),
                             &sid,
                             &cid,
                             &txt,
@@ -297,6 +300,7 @@ async fn run_one_connection(
     language: &str,
     session_id: &str,
     t: tauri::ipc::Channel<TranscriptStreamEvent>,
+    c: Option<tauri::ipc::Channel<CostStreamEvent>>,
     s: tauri::ipc::Channel<StatusStreamEvent>,
     cancel: Arc<AtomicBool>,
     audio_rx: &mut tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
@@ -339,7 +343,7 @@ async fn run_one_connection(
                 match msg {
                     Some(Ok(Message::Text(txt))) => {
                         if let Err(e) =
-                            handle_server_text(&txt, session_id, &t, &s, &mut active_chunk, &prompts_dir).await
+                            handle_server_text(&txt, session_id, &t, c.as_ref(), &s, &mut active_chunk, &prompts_dir).await
                         {
                             let _ = send_status(&s, "invalid_credentials", Some(&e), Some("nova-3"));
                             return Err(e);
@@ -373,6 +377,7 @@ fn run_deepgram_worker(
     session_id: String,
     prompts_dir: PathBuf,
     t: tauri::ipc::Channel<TranscriptStreamEvent>,
+    c: Option<tauri::ipc::Channel<CostStreamEvent>>,
     s: tauri::ipc::Channel<StatusStreamEvent>,
     cancel: Arc<AtomicBool>,
     audio_rx: tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
@@ -433,6 +438,7 @@ fn run_deepgram_worker(
                 &language,
                 &session_id,
                 t.clone(),
+                c.clone(),
                 s.clone(),
                 cancel.clone(),
                 &mut audio_rx,
@@ -537,6 +543,7 @@ pub fn deepgram_stt_start(
         let g = hub.lock().map_err(|_| "stream hub lock poisoned".to_string())?;
         DeepgramSnapshot {
             t: g.transcript.clone(),
+            c: g.cost.clone(),
             s: g.status.clone(),
         }
     };
@@ -544,6 +551,7 @@ pub fn deepgram_stt_start(
     let t = snapshot
         .t
         .ok_or_else(|| "Канал transcript не зарегистрирован.".to_string())?;
+    let c = snapshot.c;
     let s = snapshot
         .s
         .ok_or_else(|| "Канал status не зарегистрирован.".to_string())?;
@@ -582,6 +590,7 @@ pub fn deepgram_stt_start(
                 sid,
                 prompts_dir,
                 t,
+                c,
                 s,
                 cancel_worker,
                 audio_rx,
@@ -642,6 +651,7 @@ pub fn deepgram_stt_push_pcm(dg: State<'_, DeepgramSttState>, pcm: Vec<u8>) -> R
 
 struct DeepgramSnapshot {
     t: Option<tauri::ipc::Channel<TranscriptStreamEvent>>,
+    c: Option<tauri::ipc::Channel<CostStreamEvent>>,
     s: Option<tauri::ipc::Channel<StatusStreamEvent>>,
 }
 

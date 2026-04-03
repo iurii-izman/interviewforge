@@ -2,6 +2,7 @@
 
 /// Metadata for one completed LLM call (SQLite persistence + future Langfuse spans).
 #[derive(Debug, Clone)]
+#[allow(dead_code)] // Fields consumed when Langfuse HTTP is wired; kept stable for M11+.
 pub struct LlmObservation {
     pub path_type: &'static str,
     pub session_id: String,
