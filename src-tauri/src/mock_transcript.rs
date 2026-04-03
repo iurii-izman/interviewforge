@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, State};
 use uuid::Uuid;
 
 use crate::db::{Db, NewTranscriptChunk, SessionStatus};
+use crate::prompt_paths::PromptsRoot;
 use crate::stream_events::{CostStreamEvent, StatusStreamEvent, TranscriptStreamEvent};
 use crate::stream_hub::SharedStreamHub;
 
@@ -99,6 +100,7 @@ fn emit_partial_final(
     final_text: &str,
     start_sec: f64,
     end_sec: f64,
+    prompts_dir: &std::path::Path,
 ) -> Result<bool, String> {
     if cancel.load(Ordering::SeqCst) {
         return Ok(false);
@@ -155,6 +157,9 @@ fn emit_partial_final(
     )
     .map_err(|e| e.to_string())?;
 
+    let stage_c = crate::litellm::LitellmStageC {
+        prompts_dir: prompts_dir.to_path_buf(),
+    };
     if let Err(e) = crate::question_detector::on_final_chunk(
         db,
         t,
@@ -162,7 +167,7 @@ fn emit_partial_final(
         chunk_id,
         final_text,
         speaker,
-        &crate::question_detector::NoopStageC,
+        &stage_c,
     ) {
         eprintln!("mock transcript: question detector: {e}");
     }
@@ -172,6 +177,7 @@ fn emit_partial_final(
 
 fn run_mock_loop(
     session_id: String,
+    prompts_dir: std::path::PathBuf,
     t: tauri::ipc::Channel<TranscriptStreamEvent>,
     s: tauri::ipc::Channel<StatusStreamEvent>,
     c: Option<tauri::ipc::Channel<CostStreamEvent>>,
@@ -206,6 +212,7 @@ fn run_mock_loop(
         "Расскажите про самый сложный проект в вашей карьере.",
         0.0,
         2.4,
+        &prompts_dir,
     ) {
         Ok(true) => {}
         Ok(false) => {
@@ -240,6 +247,7 @@ fn run_mock_loop(
         "Как вы расставляли приоритеты, когда сроки сдвигались?",
         2.5,
         5.0,
+        &prompts_dir,
     ) {
         Ok(true) => {}
         Ok(false) => {
@@ -281,6 +289,7 @@ fn run_mock_loop(
         "Ну, мы пересобрали бэклог и договорились о новой дате с заказчиком.",
         5.2,
         8.5,
+        &prompts_dir,
     ) {
         Ok(true) => {}
         Ok(false) => {
@@ -321,6 +330,10 @@ pub fn mock_transcript_engine_start(
     mock: State<'_, MockTranscriptState>,
     session_id: String,
 ) -> Result<(), String> {
+    let prompts_dir = app
+        .state::<PromptsRoot>()
+        .0
+        .clone();
     let sid = session_id.trim().to_string();
     if sid.is_empty() {
         return Err("Укажите id сессии.".into());
@@ -381,7 +394,7 @@ pub fn mock_transcript_engine_start(
     let running = mock.running.clone();
 
     thread::spawn(move || {
-        run_mock_loop(sid, t, s, c, cancel, running);
+        run_mock_loop(sid, prompts_dir, t, s, c, cancel, running);
     });
 
     Ok(())

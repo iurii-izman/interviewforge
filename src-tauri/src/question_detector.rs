@@ -3,7 +3,8 @@
 
 use tauri::ipc::Channel;
 
-use crate::db::{Db, DbError, NewDetectedQuestion};
+use crate::db::{Db, DbError, NewCostEvent, NewDetectedQuestion};
+use crate::observability::{on_llm_completed, LlmObservation};
 use crate::stream_events::TranscriptStreamEvent;
 
 // --- Stage A ----------------------------------------------------------------
@@ -180,15 +181,29 @@ pub fn stage_b(text: &str, prev_final_texts: &[String]) -> StageBResult {
 // --- Stage C (pluggable; LiteLLM in Milestone 10) ---------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[allow(dead_code)] // Used when LiteLLM Stage C is implemented (Milestone 10).
 pub enum StageCOutcome {
     Question(f64),
     NotQuestion(f64),
 }
 
+/// Token/cost metadata for a Stage C LLM call (SQLite `cost_event` + future Langfuse).
+#[derive(Debug, Clone)]
+pub struct StageCCallMeta {
+    pub provider: String,
+    pub model: String,
+    pub prompt_tokens: i32,
+    pub completion_tokens: i32,
+    pub estimated_cost_usd: f64,
+}
+
 /// Classifier for `STILL_AMBIGUOUS` only. `None` = unavailable → treat as not a question (conservative).
 pub trait StageCClassifier: Send + Sync {
-    fn classify(&self, context: &[String], text: &str) -> Option<StageCOutcome>;
+    fn classify(
+        &self,
+        session_id: &str,
+        context: &[String],
+        text: &str,
+    ) -> Option<(StageCOutcome, StageCCallMeta)>;
 }
 
 /// Placeholder until LiteLLM + `classifier.md` are wired.
@@ -196,7 +211,12 @@ pub trait StageCClassifier: Send + Sync {
 pub struct NoopStageC;
 
 impl StageCClassifier for NoopStageC {
-    fn classify(&self, _context: &[String], _text: &str) -> Option<StageCOutcome> {
+    fn classify(
+        &self,
+        _session_id: &str,
+        _context: &[String],
+        _text: &str,
+    ) -> Option<(StageCOutcome, StageCCallMeta)> {
         None
     }
 }
@@ -287,10 +307,34 @@ pub fn on_final_chunk<C: StageCClassifier + ?Sized>(
         StageAResult::Ambiguous => match stage_b(text, &ctx) {
             StageBResult::Question(s) => (s, "B"),
             StageBResult::NotQuestion(_) => return Ok(()),
-            StageBResult::StillAmbiguous(_s) => match classifier.classify(&ctx, text) {
-                Some(StageCOutcome::Question(c)) => (c, "C"),
-                Some(StageCOutcome::NotQuestion(_)) | None => return Ok(()),
-            },
+            StageBResult::StillAmbiguous(_s) => {
+                match classifier.classify(session_id, &ctx, text) {
+                    None => return Ok(()),
+                    Some((outcome, meta)) => {
+                        let _ = db.cost_event_insert(NewCostEvent {
+                            session_id: session_id.into(),
+                            provider: meta.provider.clone(),
+                            model: meta.model.clone(),
+                            event_type: "llm_classifier".into(),
+                            amount_usd: meta.estimated_cost_usd,
+                        });
+                        on_llm_completed(&LlmObservation {
+                            path_type: "classifier",
+                            session_id: session_id.into(),
+                            detected_question_id: None,
+                            provider: meta.provider,
+                            model: meta.model,
+                            prompt_tokens: meta.prompt_tokens,
+                            completion_tokens: meta.completion_tokens,
+                            estimated_cost_usd: meta.estimated_cost_usd,
+                        });
+                        match outcome {
+                            StageCOutcome::Question(c) => (c, "C"),
+                            StageCOutcome::NotQuestion(_) => return Ok(()),
+                        }
+                    }
+                }
+            }
         },
     };
 

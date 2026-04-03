@@ -6,7 +6,7 @@ use tauri::ipc::Channel;
 
 use crate::stream_events::{CostStreamEvent, HintStreamEvent, StatusStreamEvent, TranscriptStreamEvent};
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct StreamHub {
     pub transcript: Option<Channel<TranscriptStreamEvent>>,
     pub hint: Option<Channel<HintStreamEvent>>,

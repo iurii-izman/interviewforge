@@ -1,6 +1,7 @@
 //! Deepgram streaming STT over WebSocket → `TranscriptStreamEvent` + SQLite upserts (Milestone 8).
 //! Audio: optional Windows WASAPI loopback (`wasapi_loopback: true` on start) or `deepgram_stt_push_pcm` — same channel.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -10,7 +11,7 @@ use futures_util::{SinkExt, StreamExt};
 use http::Request;
 use serde::Deserialize;
 use serde_json::Value;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use tokio::time::{interval, sleep};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::connect_async;
@@ -19,6 +20,7 @@ use uuid::Uuid;
 use crate::credentials::{self, CredentialSlot};
 use crate::db::{Db, NewTranscriptChunk, SessionStatus};
 use crate::settings;
+use crate::prompt_paths::PromptsRoot;
 use crate::stream_events::{StatusStreamEvent, TranscriptStreamEvent};
 use crate::stream_hub::SharedStreamHub;
 
@@ -195,6 +197,7 @@ async fn handle_server_text(
     t: &tauri::ipc::Channel<TranscriptStreamEvent>,
     s: &tauri::ipc::Channel<StatusStreamEvent>,
     active_chunk: &mut Option<String>,
+    prompts_dir: &PathBuf,
 ) -> Result<(), String> {
     let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
 
@@ -262,9 +265,11 @@ async fn handle_server_text(
             let cid = id.clone();
             let txt = transcript.clone();
             let tc = t.clone();
+            let pd = prompts_dir.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 match Db::open_path(db_path) {
                     Ok(db) => {
+                        let stage_c = crate::litellm::LitellmStageC { prompts_dir: pd };
                         if let Err(e) = crate::question_detector::on_final_chunk(
                             &db,
                             &tc,
@@ -272,7 +277,7 @@ async fn handle_server_text(
                             &cid,
                             &txt,
                             speaker,
-                            &crate::question_detector::NoopStageC,
+                            &stage_c,
                         ) {
                             eprintln!("deepgram question detector: {e}");
                         }
@@ -295,6 +300,7 @@ async fn run_one_connection(
     s: tauri::ipc::Channel<StatusStreamEvent>,
     cancel: Arc<AtomicBool>,
     audio_rx: &mut tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
+    prompts_dir: PathBuf,
 ) -> Result<(), String> {
     let req = build_listen_request(api_key, language)?;
     let (mut ws, _) = connect_async(req)
@@ -332,7 +338,9 @@ async fn run_one_connection(
             msg = ws.next() => {
                 match msg {
                     Some(Ok(Message::Text(txt))) => {
-                        if let Err(e) = handle_server_text(&txt, session_id, &t, &s, &mut active_chunk).await {
+                        if let Err(e) =
+                            handle_server_text(&txt, session_id, &t, &s, &mut active_chunk, &prompts_dir).await
+                        {
                             let _ = send_status(&s, "invalid_credentials", Some(&e), Some("nova-3"));
                             return Err(e);
                         }
@@ -363,6 +371,7 @@ fn run_deepgram_worker(
     api_key: String,
     language: String,
     session_id: String,
+    prompts_dir: PathBuf,
     t: tauri::ipc::Channel<TranscriptStreamEvent>,
     s: tauri::ipc::Channel<StatusStreamEvent>,
     cancel: Arc<AtomicBool>,
@@ -427,6 +436,7 @@ fn run_deepgram_worker(
                 s.clone(),
                 cancel.clone(),
                 &mut audio_rx,
+                prompts_dir.clone(),
             )
             .await
             {
@@ -470,6 +480,7 @@ fn load_deepgram_key() -> Result<String, String> {
 /// Starts Deepgram streaming for `sessionId`. Requires registered transcript + status channels.
 #[tauri::command(rename_all = "camelCase")]
 pub fn deepgram_stt_start(
+    app: AppHandle,
     hub: State<'_, SharedStreamHub>,
     db: State<'_, std::sync::Mutex<crate::db::Db>>,
     mock: State<'_, crate::mock_transcript::MockTranscriptState>,
@@ -477,6 +488,7 @@ pub fn deepgram_stt_start(
     session_id: String,
     wasapi_loopback: Option<bool>,
 ) -> Result<(), String> {
+    let prompts_dir = app.state::<PromptsRoot>().0.clone();
     let sid = session_id.trim().to_string();
     if sid.is_empty() {
         return Err("Укажите id сессии.".into());
@@ -564,7 +576,17 @@ pub fn deepgram_stt_start(
     let join = thread::spawn({
         let cancel_worker = cancel.clone();
         move || {
-            run_deepgram_worker(api_key, language, sid, t, s, cancel_worker, audio_rx, running);
+            run_deepgram_worker(
+                api_key,
+                language,
+                sid,
+                prompts_dir,
+                t,
+                s,
+                cancel_worker,
+                audio_rx,
+                running,
+            );
         }
     });
 

@@ -1,9 +1,8 @@
 //! Read-only access to markdown prompts under `prompts/` (dev: repo root; release: bundled resources).
 
 use std::fs;
-use std::path::PathBuf;
 
-use tauri::Manager;
+use crate::prompt_paths::resolve_prompts_dir;
 
 fn is_safe_prompt_basename(name: &str) -> bool {
     if name.is_empty() || name.len() > 160 {
@@ -17,27 +16,6 @@ fn is_safe_prompt_basename(name: &str) -> bool {
     }
     name.chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
-}
-
-fn resolve_prompts_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../prompts");
-    if dev.is_dir() {
-        return fs::canonicalize(dev).map_err(|e| e.to_string());
-    }
-
-    let res_dir = app
-        .path()
-        .resource_dir()
-        .map_err(|e| format!("resource_dir: {e}"))?;
-    let bundled = res_dir.join("prompts");
-    if bundled.is_dir() {
-        return fs::canonicalize(bundled).map_err(|e| e.to_string());
-    }
-
-    Err(format!(
-        "Каталог промптов не найден. Ожидался dev {:?} или {:?}.",
-        dev, bundled
-    ))
 }
 
 /// Lists `*.md` basenames in the prompts directory (sorted).

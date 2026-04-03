@@ -10,6 +10,7 @@
     "allow-interviewforge-streams",
     "allow-interviewforge-prompts",
     "allow-interviewforge-mock",
-    "allow-interviewforge-deepgram"
+    "allow-interviewforge-deepgram",
+    "allow-interviewforge-llm"
   ]
 }

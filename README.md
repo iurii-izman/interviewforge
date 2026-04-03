@@ -69,6 +69,9 @@ The Vite dev server uses port **1420** (see `vite.config.ts`).
 - [Promptfoo](docs/promptfoo.md)
 - [Langfuse](docs/langfuse.md)
 - [Sentry](docs/sentry.md)
+- [MCP Setup](docs/mcp-setup.md)
+- [Obsidian Vault](docs/obsidian-vault.md)
+- [Runtime Observability](docs/runtime-observability.md)
 - [Agent rules](AGENTS.md)
 
 ## Constraints

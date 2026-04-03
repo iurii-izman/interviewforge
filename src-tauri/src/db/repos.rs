@@ -432,6 +432,11 @@ impl Db {
 
     pub fn ai_response_insert(&self, new: NewAiResponse) -> Result<String, DbError> {
         let id = Uuid::new_v4().to_string();
+        self.ai_response_insert_with_id(&id, new)?;
+        Ok(id)
+    }
+
+    pub fn ai_response_insert_with_id(&self, id: &str, new: NewAiResponse) -> Result<(), DbError> {
         let now = now_rfc3339();
         self.conn().execute(
             "INSERT INTO ai_response (id, detected_question_id, provider, model, answer_text, advice_text, is_deep_think, prompt_tokens, completion_tokens, estimated_cost_usd, created_at)
@@ -450,7 +455,7 @@ impl Db {
                 now,
             ],
         )?;
-        Ok(id)
+        Ok(())
     }
 
     pub fn ai_response_get(&self, id: &str) -> Result<Option<AiResponse>, DbError> {
@@ -535,6 +540,15 @@ impl Db {
         )?;
         let rows = stmt.query_map(params![session_id], map_cost_event_row)?;
         collect_rows(rows)
+    }
+
+    pub fn cost_events_sum_usd_for_session(&self, session_id: &str) -> Result<f64, DbError> {
+        let v: Option<f64> = self.conn().query_row(
+            "SELECT COALESCE(SUM(amount_usd), 0.0) FROM cost_event WHERE session_id = ?1",
+            params![session_id],
+            |r| r.get(0),
+        )?;
+        Ok(v.unwrap_or(0.0))
     }
 
     pub fn cost_event_delete(&self, id: &str) -> Result<bool, DbError> {

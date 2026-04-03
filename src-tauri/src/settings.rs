@@ -17,6 +17,9 @@ pub struct AppSettings {
     pub litellm_base_url: String,
     pub default_hint_model: String,
     pub default_classifier_model: String,
+    /// LiteLLM model id for Deep Think (Sonnet-class by default when empty).
+    #[serde(default)]
+    pub default_deep_think_model: String,
     pub primary_language: String,
 }
 
@@ -27,6 +30,7 @@ impl Default for AppSettings {
             litellm_base_url: "http://127.0.0.1:4000".to_string(),
             default_hint_model: String::new(),
             default_classifier_model: String::new(),
+            default_deep_think_model: String::new(),
             primary_language: "ru".to_string(),
         }
     }
@@ -104,6 +108,7 @@ pub fn validate(settings: &AppSettings) -> Result<(), SettingsError> {
     validate_base_url(settings.litellm_base_url.trim())?;
     validate_model_field(&settings.default_hint_model)?;
     validate_model_field(&settings.default_classifier_model)?;
+    validate_model_field(&settings.default_deep_think_model)?;
     validate_language(settings.primary_language.trim())?;
     Ok(())
 }
@@ -148,6 +153,7 @@ mod tests {
             litellm_base_url: "https://user:pass@example.com".to_string(),
             default_hint_model: String::new(),
             default_classifier_model: String::new(),
+            default_deep_think_model: String::new(),
             primary_language: "ru".to_string(),
         };
         assert!(validate(&s).is_err());

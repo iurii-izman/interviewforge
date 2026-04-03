@@ -17,6 +17,7 @@ pub struct AppSettingsDto {
     pub litellm_base_url: String,
     pub default_hint_model: String,
     pub default_classifier_model: String,
+    pub default_deep_think_model: String,
     pub primary_language: String,
 }
 
@@ -27,6 +28,7 @@ impl From<AppSettings> for AppSettingsDto {
             litellm_base_url: value.litellm_base_url,
             default_hint_model: value.default_hint_model,
             default_classifier_model: value.default_classifier_model,
+            default_deep_think_model: value.default_deep_think_model,
             primary_language: value.primary_language,
         }
     }
@@ -46,6 +48,7 @@ impl TryFrom<AppSettingsDto> for AppSettings {
             litellm_base_url: dto.litellm_base_url.trim().to_string(),
             default_hint_model: dto.default_hint_model.trim().to_string(),
             default_classifier_model: dto.default_classifier_model.trim().to_string(),
+            default_deep_think_model: dto.default_deep_think_model.trim().to_string(),
             primary_language: dto.primary_language.trim().to_string(),
         };
         settings::validate(&s)?;

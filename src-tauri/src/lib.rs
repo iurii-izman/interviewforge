@@ -4,18 +4,25 @@ mod data_commands;
 pub mod db;
 mod deepgram_stt;
 mod ipc_data;
+mod litellm;
+mod llm_commands;
 mod mock_transcript;
-mod question_detector;
+mod observability;
 mod prompt_commands;
+mod prompt_paths;
+mod question_detector;
 mod settings;
 mod stream_commands;
 mod stream_events;
 mod stream_hub;
 mod wasapi_loopback;
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::Manager;
+
+use crate::prompt_paths::PromptsRoot;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -30,6 +37,14 @@ pub fn run() {
             app.manage(Mutex::new(stream_hub::StreamHub::default()));
             app.manage(deepgram_stt::DeepgramSttState::default());
             app.manage(mock_transcript::MockTranscriptState::default());
+
+            let handle = app.handle().clone();
+            let prompts_dir = prompt_paths::resolve_prompts_dir(&handle).unwrap_or_else(|e| {
+                eprintln!("InterviewForge: prompts dir: {e}; using dev fallback");
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../prompts")
+            });
+            app.manage(PromptsRoot(prompts_dir));
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -68,6 +83,7 @@ pub fn run() {
             deepgram_stt::deepgram_stt_start,
             deepgram_stt::deepgram_stt_stop,
             deepgram_stt::deepgram_stt_push_pcm,
+            llm_commands::llm_run_hint,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

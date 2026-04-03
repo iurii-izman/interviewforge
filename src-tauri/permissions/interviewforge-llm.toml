@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-interviewforge-llm"
+description = "Call LiteLLM-backed hint generation (streams + SQLite cost/response rows)."
+commands.allow = ["llm_run_hint"]
