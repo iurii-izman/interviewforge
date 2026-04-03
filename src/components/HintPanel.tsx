@@ -1,15 +1,40 @@
 import { Show } from "solid-js";
 
+export type LiveHintPhase = "idle" | "running" | "ready" | "failed";
+
 export default function HintPanel(props: {
   typeLabel: string | null;
   answer: string;
   advice: string;
   providerLabel: string | null;
+  hintPhase: LiveHintPhase;
+  hintError: string | null;
   canRequestHint?: boolean;
+  canRegenerate?: boolean;
   hintBusy?: boolean;
   onFastHint?: () => void;
+  onRegenerate?: () => void;
   onDeepThink?: () => void;
 }) {
+  const phaseNote = () => {
+    if (props.hintBusy || props.hintPhase === "running") {
+      return "Запрос к LiteLLM… (ответ появится по частям)";
+    }
+    if (props.hintPhase === "failed" && props.hintError) {
+      return props.hintError;
+    }
+    if (props.hintPhase === "ready") {
+      return "Подсказка готова. Можно перегенерировать или запросить Deep Think.";
+    }
+    return null;
+  };
+
+  const showFast = () =>
+    Boolean(props.onFastHint) &&
+    Boolean(props.canRequestHint) &&
+    !props.hintBusy &&
+    props.hintPhase === "idle";
+
   return (
     <section class="live-panel live-panel-hint" aria-label="Подсказка">
       <header class="live-panel-header live-panel-header-inline">
@@ -23,12 +48,32 @@ export default function HintPanel(props: {
           </span>
         </Show>
       </header>
+
+      <Show when={phaseNote()}>
+        <p
+          class={
+            props.hintPhase === "failed"
+              ? "hint-phase-note hint-phase-err"
+              : "hint-phase-note"
+          }
+          role="status"
+        >
+          {phaseNote()}
+        </p>
+      </Show>
+
       <div class="hint-body">
         <div class="hint-section">
           <h3 class="hint-section-label">[ANSWER]</h3>
           <Show
             when={props.answer.trim().length > 0}
-            fallback={<p class="live-placeholder">Ответ появится потоком из LLM.</p>}
+            fallback={
+              <p class="live-placeholder">
+                {props.hintBusy || props.hintPhase === "running"
+                  ? "Ожидание ответа модели…"
+                  : "Ответ появится после fast-подсказки или авто-подсказки."}
+              </p>
+            }
           >
             <pre class="hint-pre">{props.answer}</pre>
           </Show>
@@ -37,7 +82,13 @@ export default function HintPanel(props: {
           <h3 class="hint-section-label">[ADVICE]</h3>
           <Show
             when={props.advice.trim().length > 0}
-            fallback={<p class="live-placeholder">Совет по подаче — одна короткая строка.</p>}
+            fallback={
+              <p class="live-placeholder">
+                {props.hintBusy || props.hintPhase === "running"
+                  ? "…"
+                  : "Совет по подаче — одна короткая строка."}
+              </p>
+            }
           >
             <p class="hint-advice">{props.advice}</p>
           </Show>
@@ -52,14 +103,26 @@ export default function HintPanel(props: {
         }
       >
         <div class="hint-actions-row">
-          <button
-            type="button"
-            class="btn-primary"
-            disabled={!props.canRequestHint || props.hintBusy}
-            onClick={() => props.onFastHint?.()}
-          >
-            Подсказка (fast)
-          </button>
+          <Show when={showFast()}>
+            <button
+              type="button"
+              class="btn-primary"
+              disabled={!props.canRequestHint}
+              onClick={() => props.onFastHint?.()}
+            >
+              Подсказка (fast)
+            </button>
+          </Show>
+          <Show when={props.canRegenerate && props.onRegenerate}>
+            <button
+              type="button"
+              class="shell-btn-add"
+              disabled={!props.canRequestHint || props.hintBusy}
+              onClick={() => props.onRegenerate?.()}
+            >
+              Перегенерировать
+            </button>
+          </Show>
           <button
             type="button"
             class="shell-btn-add"
@@ -69,6 +132,10 @@ export default function HintPanel(props: {
             Deep Think
           </button>
         </div>
+        <p class="hint-actions-note">
+          Провайдер, модель и оценка стоимости — внизу экрана. Текст уходит в выбранный вами LiteLLM; данные хранятся
+          локально, ключи — в хранилище Windows.
+        </p>
       </Show>
     </section>
   );

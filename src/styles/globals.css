@@ -501,6 +501,32 @@ body {
   margin-top: 0.35rem;
 }
 
+.live-hint-options {
+  margin: 0.35rem 0 0.25rem;
+}
+
+.live-auto-hint-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.live-auto-hint-check input {
+  margin-top: 0.15rem;
+}
+
+.hint-phase-note {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  color: #9aa0a6;
+  line-height: 1.35;
+}
+
+.hint-phase-err {
+  color: #f28b82;
+}
+
 .live-layout {
   display: flex;
   flex-direction: column;

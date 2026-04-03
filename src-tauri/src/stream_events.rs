@@ -50,6 +50,19 @@ pub enum TranscriptStreamEvent {
     rename_all_fields = "camelCase"
 )]
 pub enum HintStreamEvent {
+    /// Emitted before the LiteLLM request returns; same `hint_id` as DB `ai_response` row.
+    HintRunStarted {
+        session_id: String,
+        hint_id: String,
+        is_deep_think: bool,
+    },
+    /// LLM request failed after `HintRunStarted` (no user content in payload).
+    HintFailed {
+        session_id: String,
+        hint_id: String,
+        /// Stable code for UI (e.g. `LITELLM_REQUEST_FAILED`); not an error body.
+        code: String,
+    },
     AnswerDelta {
         session_id: String,
         hint_id: String,
@@ -141,5 +154,17 @@ mod tests {
         };
         let v = serde_json::to_value(&e).expect("json");
         assert_eq!(v.get("kind").and_then(|x| x.as_str()), Some("questionDetected"));
+    }
+
+    #[test]
+    fn hint_run_started_json_kind() {
+        let e = HintStreamEvent::HintRunStarted {
+            session_id: "s1".into(),
+            hint_id: "h1".into(),
+            is_deep_think: false,
+        };
+        let v = serde_json::to_value(&e).expect("json");
+        assert_eq!(v.get("kind").and_then(|x| x.as_str()), Some("hintRunStarted"));
+        assert!(v.get("isDeepThink").is_some());
     }
 }

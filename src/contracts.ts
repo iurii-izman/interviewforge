@@ -129,6 +129,13 @@ export type TranscriptStreamEvent =
   | { kind: "cleared"; sessionId: string };
 
 export type HintStreamEvent =
+  | {
+      kind: "hintRunStarted";
+      sessionId: string;
+      hintId: string;
+      isDeepThink: boolean;
+    }
+  | { kind: "hintFailed"; sessionId: string; hintId: string; code: string }
   | { kind: "answerDelta"; sessionId: string; hintId: string; delta: string }
   | { kind: "adviceDelta"; sessionId: string; hintId: string; delta: string }
   | { kind: "segmentComplete"; sessionId: string; hintId: string; segment: string }

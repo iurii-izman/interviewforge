@@ -56,6 +56,50 @@ fn strip_section_header(body: &str, header: &str) -> String {
     }
 }
 
+/// Character chunks for incremental hint UX (same completion, split for display).
+const HINT_STREAM_CHUNK_CHARS: usize = 44;
+
+fn send_char_chunks(
+    h: &tauri::ipc::Channel<HintStreamEvent>,
+    session_id: &str,
+    hint_id: &str,
+    text: &str,
+    kind: HintChunkKind,
+) -> Result<(), String> {
+    let chars: Vec<char> = text.chars().collect();
+    for chunk in chars.chunks(HINT_STREAM_CHUNK_CHARS) {
+        let s: String = chunk.iter().collect();
+        if s.is_empty() {
+            continue;
+        }
+        match kind {
+            HintChunkKind::Answer => {
+                h.send(HintStreamEvent::AnswerDelta {
+                    session_id: session_id.into(),
+                    hint_id: hint_id.into(),
+                    delta: s,
+                })
+                .map_err(|e| e.to_string())?;
+            }
+            HintChunkKind::Advice => {
+                h.send(HintStreamEvent::AdviceDelta {
+                    session_id: session_id.into(),
+                    hint_id: hint_id.into(),
+                    delta: s,
+                })
+                .map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum HintChunkKind {
+    Answer,
+    Advice,
+}
+
 fn send_hint_text_chunks(
     h: &tauri::ipc::Channel<HintStreamEvent>,
     session_id: &str,
@@ -63,14 +107,7 @@ fn send_hint_text_chunks(
     answer: &str,
     advice: &str,
 ) -> Result<(), String> {
-    if !answer.is_empty() {
-        h.send(HintStreamEvent::AnswerDelta {
-            session_id: session_id.into(),
-            hint_id: hint_id.into(),
-            delta: answer.into(),
-        })
-        .map_err(|e| e.to_string())?;
-    }
+    send_char_chunks(h, session_id, hint_id, answer, HintChunkKind::Answer)?;
     h.send(HintStreamEvent::SegmentComplete {
         session_id: session_id.into(),
         hint_id: hint_id.into(),
@@ -78,14 +115,7 @@ fn send_hint_text_chunks(
     })
     .map_err(|e| e.to_string())?;
 
-    if !advice.is_empty() {
-        h.send(HintStreamEvent::AdviceDelta {
-            session_id: session_id.into(),
-            hint_id: hint_id.into(),
-            delta: advice.into(),
-        })
-        .map_err(|e| e.to_string())?;
-    }
+    send_char_chunks(h, session_id, hint_id, advice, HintChunkKind::Advice)?;
     h.send(HintStreamEvent::SegmentComplete {
         session_id: session_id.into(),
         hint_id: hint_id.into(),
@@ -186,6 +216,14 @@ fn run_hint_core(
         .as_ref()
         .ok_or_else(|| "Канал status не зарегистрирован.".to_string())?;
 
+    let hint_id = Uuid::new_v4().to_string();
+    h.send(HintStreamEvent::HintRunStarted {
+        session_id: sid.into(),
+        hint_id: hint_id.clone(),
+        is_deep_think: params.deep_think,
+    })
+    .map_err(|e| e.to_string())?;
+
     s.send(StatusStreamEvent::Phase {
         phase: "thinking".into(),
         detail: Some(if params.deep_think {
@@ -198,20 +236,35 @@ fn run_hint_core(
     })
     .map_err(|e| e.to_string())?;
 
+    let completion = post_chat_completion(snapshot, model, &messages, max_tokens, temperature);
     let ChatCompletionResult {
         content,
         model_reported,
         prompt_tokens,
         completion_tokens,
         estimated_cost_usd,
-    } = post_chat_completion(snapshot, model, &messages, max_tokens, temperature)
-        .map_err(|e| format!("LiteLLM: {e}"))?;
+    } = match completion {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = h.send(HintStreamEvent::HintFailed {
+                session_id: sid.into(),
+                hint_id: hint_id.clone(),
+                code: "LITELLM_REQUEST_FAILED".into(),
+            });
+            let _ = s.send(StatusStreamEvent::Phase {
+                phase: "listening".into(),
+                detail: Some("hint request failed".into()),
+                provider: Some(PROVIDER_LITELLM.into()),
+                model: Some(model.clone()),
+            });
+            return Err(format!("LiteLLM: {e}"));
+        }
+    };
 
     let (raw_answer, raw_advice) = split_hint_sections(&content);
     let answer_text = strip_section_header(&raw_answer, "[ANSWER]");
     let advice_text = strip_section_header(&raw_advice, "[ADVICE]");
 
-    let hint_id = Uuid::new_v4().to_string();
     send_hint_text_chunks(h, sid, &hint_id, &answer_text, &advice_text)?;
 
     let event_type = if params.deep_think {

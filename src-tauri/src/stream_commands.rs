@@ -119,6 +119,13 @@ pub fn stream_emit_demo_fixture(hub: State<'_, SharedStreamHub>) -> Result<(), S
 
     send_phase("thinking", None, Some("litellm"), Some("claude-haiku-4-5-20251001"))?;
 
+    h.send(HintStreamEvent::HintRunStarted {
+        session_id: session_id.clone(),
+        hint_id: hint_id.clone(),
+        is_deep_think: false,
+    })
+    .map_err(|e| e.to_string())?;
+
     h.send(HintStreamEvent::AnswerDelta {
         session_id: session_id.clone(),
         hint_id: hint_id.clone(),

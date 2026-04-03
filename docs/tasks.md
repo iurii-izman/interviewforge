@@ -77,9 +77,9 @@
 
 ## Milestone 12. Hint Generation
 
-- trigger hint generation from detected questions
-- render streaming answer and advice
-- add regenerate and deep think actions
+- [x] trigger hint generation from detected questions (optional auto fast after `questionDetected` while STT active)
+- [x] render streaming answer and advice (chunked deltas + `hintRunStarted` / `hintFailed` / `hintComplete`)
+- [x] add regenerate and deep think actions (explicit UX + transparency copy)
 
 ## Milestone 13. Practice Mode
 

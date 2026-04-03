@@ -19,7 +19,7 @@ SQLite persistence for transcripts, cost rows, etc. remains in separate commands
 All events are **internally tagged** with `kind` (camelCase variant names).
 
 - **Transcript:** `partialChunk`, `finalChunk`, `questionDetected` (после вставки в `detected_question`), `cleared`
-- **Hint:** `answerDelta`, `adviceDelta`, `segmentComplete`, `hintComplete`
+- **Hint:** `hintRunStarted` (`hintId`, `isDeepThink`), `hintFailed` (`code`), `answerDelta`, `adviceDelta`, `segmentComplete`, `hintComplete`
 - **Cost:** `sessionTotal`, `lineItem`
 - **Status:** `phase` — `phase`, `detail`, `provider`, `model` (strings or null)
 

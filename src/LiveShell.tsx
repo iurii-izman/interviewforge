@@ -25,8 +25,12 @@ import {
   type StatusUiState,
   type TranscriptLine,
 } from "./liveStreamApply";
+import { loadAutoHintPreference, saveAutoHintPreference } from "./liveHintStorage";
 
 type SessionUi = "idle" | "live" | "paused";
+
+/** Hint orchestration: idle → running (LLM) → ready | failed */
+type HintUiPhase = "idle" | "running" | "ready" | "failed";
 
 export default function LiveShell() {
   const [error, setError] = createSignal<string | null>(null);
@@ -52,6 +56,9 @@ export default function LiveShell() {
     sessionId: string;
   } | null>(null);
   const [hintBusy, setHintBusy] = createSignal(false);
+  const [hintUiPhase, setHintUiPhase] = createSignal<HintUiPhase>("idle");
+  const [hintErrorDetail, setHintErrorDetail] = createSignal<string | null>(null);
+  const [autoHintAfterQuestion, setAutoHintAfterQuestion] = createSignal(loadAutoHintPreference());
 
   let chT: Channel<TranscriptStreamEvent> | undefined;
   let chH: Channel<HintStreamEvent> | undefined;
@@ -64,6 +71,8 @@ export default function LiveShell() {
     setCost(initialCostState());
     setStatus(initialStatusState());
     setLastDetectedQuestion(null);
+    setHintUiPhase("idle");
+    setHintErrorDetail(null);
   }
 
   async function loadSessionsForProfile(profileId: string) {
@@ -100,14 +109,39 @@ export default function LiveShell() {
     chT = new Channel<TranscriptStreamEvent>((msg) => {
       setLines((prev) => applyTranscriptEvent(prev, msg));
       if (msg.kind === "questionDetected") {
+        setHint(initialHintBuffers());
+        setHintUiPhase("idle");
+        setHintErrorDetail(null);
         setLastDetectedQuestion({
           detectedQuestionId: msg.detectedQuestionId,
           sessionId: msg.sessionId,
         });
+        if (autoHintAfterQuestion()) {
+          const sid = msg.sessionId;
+          const qid = msg.detectedQuestionId;
+          queueMicrotask(() => {
+            void tryAutoFastHint(sid, qid);
+          });
+        }
       }
     });
     chH = new Channel<HintStreamEvent>((msg) => {
       setHint((prev) => applyHintEvent(prev, msg));
+      if (msg.kind === "hintRunStarted") {
+        setHintUiPhase("running");
+        setHintErrorDetail(null);
+      }
+      if (msg.kind === "hintComplete") {
+        setHintUiPhase("ready");
+      }
+      if (msg.kind === "hintFailed") {
+        setHintUiPhase("failed");
+        setHintErrorDetail(
+          msg.code === "LITELLM_REQUEST_FAILED"
+            ? "Запрос к LiteLLM не выполнен (сеть, модель или ключ)."
+            : msg.code,
+        );
+      }
     });
     chC = new Channel<CostStreamEvent>((msg) => {
       setCost((prev) => applyCostEvent(prev, msg));
@@ -207,6 +241,27 @@ export default function LiveShell() {
     }
   }
 
+  async function tryAutoFastHint(expectedSessionId: string, questionId: string) {
+    if (!autoHintAfterQuestion()) {
+      return;
+    }
+    const sid = sessionId().trim();
+    if (!streamsReady() || sid !== expectedSessionId) {
+      return;
+    }
+    if (!mockRunning() && !deepgramRunning()) {
+      return;
+    }
+    if (hintBusy()) {
+      return;
+    }
+    const det = lastDetectedQuestion();
+    if (!det || det.detectedQuestionId !== questionId || det.sessionId !== sid) {
+      return;
+    }
+    await runLlmHint(false);
+  }
+
   async function runLlmHint(deepThink: boolean) {
     const sid = sessionId().trim();
     const det = lastDetectedQuestion();
@@ -214,6 +269,8 @@ export default function LiveShell() {
       return;
     }
     setHintBusy(true);
+    setHintUiPhase("running");
+    setHintErrorDetail(null);
     setError(null);
     try {
       await invoke("llm_run_hint", {
@@ -222,10 +279,17 @@ export default function LiveShell() {
         deepThink,
       });
     } catch (e) {
+      setHintUiPhase("failed");
+      setHintErrorDetail(errorMessage(e));
       setError(errorMessage(e));
     } finally {
       setHintBusy(false);
     }
+  }
+
+  function setAutoHintEnabled(v: boolean) {
+    setAutoHintAfterQuestion(v);
+    saveAutoHintPreference(v);
   }
 
   async function runDemo() {
@@ -328,7 +392,16 @@ export default function LiveShell() {
     setError(null);
   }
 
-  const hintTypeLabel = () => null;
+  const hintTypeLabel = () => {
+    const line = [...lines()]
+      .reverse()
+      .find((l) => l.isDetectedQuestion && l.questionType && l.questionType.trim().length > 0);
+    const t = line?.questionType?.trim();
+    if (!t) {
+      return null;
+    }
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
 
   const providerMini = () => {
     const s = status();
@@ -349,6 +422,10 @@ export default function LiveShell() {
     sessionId().trim().length > 0 &&
     lastDetectedQuestion()?.sessionId === sessionId().trim() &&
     !hintBusy();
+
+  const canRegenerate =
+    canRequestLlmHint &&
+    (hintUiPhase() === "ready" || hintUiPhase() === "failed");
 
   const canDeepgram =
     streamsReady() &&
@@ -504,6 +581,19 @@ export default function LiveShell() {
         </p>
       </Show>
 
+      <div class="live-hint-options">
+        <label class="live-auto-hint-check">
+          <input
+            type="checkbox"
+            checked={autoHintAfterQuestion()}
+            onChange={(ev) => setAutoHintEnabled(ev.currentTarget.checked)}
+          />
+          <span class="settings-muted">
+            Авто-подсказка (fast) после обнаружения вопроса, пока активен mock или Deepgram
+          </span>
+        </label>
+      </div>
+
       <div class="live-layout">
         <TranscriptPanel lines={lines()} />
         <HintPanel
@@ -511,9 +601,13 @@ export default function LiveShell() {
           answer={hint().answer}
           advice={hint().advice}
           providerLabel={providerMini()}
+          hintPhase={hintUiPhase()}
+          hintError={hintErrorDetail()}
           canRequestHint={canRequestLlmHint}
+          canRegenerate={canRegenerate}
           hintBusy={hintBusy()}
           onFastHint={() => void runLlmHint(false)}
+          onRegenerate={() => void runLlmHint(false)}
           onDeepThink={() => void runLlmHint(true)}
         />
       </div>

@@ -12,6 +12,8 @@ export type TranscriptLine = {
   isPartial: boolean;
   /** Set when backend emitted `questionDetected` for this chunk. */
   isDetectedQuestion?: boolean;
+  /** Coarse type from detector (`questionDetected`), for hint badge. */
+  questionType?: string;
 };
 
 export type HintBuffers = {
@@ -61,7 +63,9 @@ export function applyTranscriptEvent(
   }
   if (ev.kind === "questionDetected") {
     return lines.map((l) =>
-      l.chunkId === ev.chunkId ? { ...l, isDetectedQuestion: true } : l,
+      l.chunkId === ev.chunkId
+        ? { ...l, isDetectedQuestion: true, questionType: ev.questionType }
+        : l,
     );
   }
   const isPartial = ev.kind === "partialChunk";
@@ -82,6 +86,17 @@ export function applyTranscriptEvent(
 
 export function applyHintEvent(prev: HintBuffers, ev: HintStreamEvent): HintBuffers {
   switch (ev.kind) {
+    case "hintRunStarted":
+      return {
+        hintId: ev.hintId,
+        answer: "",
+        advice: "",
+      };
+    case "hintFailed":
+      if (prev.hintId === ev.hintId) {
+        return initialHintBuffers();
+      }
+      return prev;
     case "answerDelta":
       return {
         hintId: ev.hintId,

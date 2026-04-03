@@ -105,6 +105,12 @@ Implementation proceeds by milestone:
 - **Источники:** профиль сессии, STAR cards (эвристический score), последние Q&A из `detected_question` + последний `ai_response`, хвост финального транскрипта; порядок секций фиксирован; пустые данные → `(none)`.
 - **Документация:** `docs/context-builder.md`.
 
+## Hint generation UX (Milestone 12)
+
+- **Стрим:** `hintRunStarted` → чанкованные `answerDelta` / `adviceDelta` (≈44 символа) → `hintComplete`; при ошибке LiteLLM до текста — `hintFailed` + `listening` без тела ответа.
+- **Live (Solid):** опциональный авто-fast после `questionDetected` (только при активном mock/Deepgram), чекбокс + `localStorage`; сброс панели подсказки при новом вопросе; фазы `idle` / `running` / `ready` / `failed`; кнопки Fast / Перегенерировать / Deep Think; бейдж типа вопроса из `questionDetected.questionType`.
+- **Демо:** `stream_emit_demo_fixture` шлёт `hintRunStarted` перед дельтами.
+
 ## Observability rollout
 
 - Promptfoo: active now for prompt and output-contract baseline checks
