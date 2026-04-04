@@ -7,6 +7,7 @@ globs:
 alwaysApply: false
 ---
 See `docs/ai-rules-base.md` §6 (prompts) for canonical policy.
+Eval CI vs full vs RC: `docs/promptfoo-suites.md`.
 
 Prompts are versioned artifacts.
 Keep live mode outputs short and structured.

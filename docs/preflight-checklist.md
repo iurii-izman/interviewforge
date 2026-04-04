@@ -19,6 +19,7 @@
 - [ ] `AGENTS.md` present
 - [ ] `.cursor/rules/*` present
 - [ ] `.cursor/mcp.json` present
+- [ ] Run `pnpm mcp:precheck`; read [`docs/mcp-setup.md`](mcp-setup.md) onboarding tiers; optional `.cursor/mcp.local.json` from [`docs/mcp-local-recipes.md`](mcp-local-recipes.md) if GitHub MCP needed
 - [ ] `docs/spec.md` present
 - [ ] `docs/tasks.md` present
 - [ ] `docs/implementation-plan.md` present

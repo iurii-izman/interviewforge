@@ -1,0 +1,30 @@
+# -----------------------------------------------------------------------------
+# SCAFFOLD ONLY — not referenced by pnpm scripts or CI.
+# Copy to promptfooconfig.models.local.yaml (gitignored) and add a real provider
+# per Promptfoo docs when you intentionally run provider-backed comparisons.
+# Do not commit API keys or promptfooconfig.models.local.yaml.
+# -----------------------------------------------------------------------------
+
+description: >
+  Scaffold for optional provider-backed evals (local machine only).
+  InterviewForge default pipeline remains echo-only; see docs/promptfoo-suites.md.
+
+prompts:
+  - "{{output}}"
+
+providers:
+  - id: echo
+    label: scaffold-echo-placeholder
+
+defaultTest:
+  options:
+    transformVars: |
+      return { output: vars.output };
+
+tests:
+  - description: Placeholder only — replace prompts/providers when copying to *.local.yaml
+    vars:
+      output: scaffold
+    assert:
+      - type: contains
+        value: scaffold

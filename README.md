@@ -6,6 +6,12 @@ Windows-first, local-first Tauri 2 desktop app for live interview support, pract
 
 MVP milestones through **17** are reflected in `docs/tasks.md` (core flows: Live, Practice, Review, settings, reliability, polish).
 
+### Release candidate (RC) readiness
+
+Post-MVP sign-off is **indexed** in [`docs/release-readiness.md`](docs/release-readiness.md): automated commands (`pnpm verify`, `pnpm promptfoo:eval:full`, `pnpm rust:deps`, `pnpm observability:report`, B02 report), manual UI/runtime rows, optional telemetry, and truthful **measured** vs **target** language in [`docs/benchmarks.md`](docs/benchmarks.md).
+
+One ordered local chain: `pnpm release:rc-signoff`. Optional: after `pnpm tauri build`, `pnpm release:bundle-report` (JSON artifact summary).
+
 ### Verification (three lanes)
 
 The repo separates **fast compile checks**, **automation tests (mock-backed Tauri / backend)**, and **real runtime proof** (local Tauri + optional LiteLLM / Deepgram). Green Playwright does **not** mean the Rust IPC path or external APIs were exercised. See [`docs/verification-lanes.md`](docs/verification-lanes.md).
@@ -74,16 +80,20 @@ The Vite dev server uses port **1420** (see `vite.config.ts`).
 - [Tasks](docs/tasks.md)
 - [Copy sheet](docs/copy-sheet.md)
 - [Benchmarks](docs/benchmarks.md) — measured vs target; `pnpm benchmark:evidence` after lane 3
-- [LLM routing](docs/llm-routing.md) — LiteLLM aliases, hint / classifier / deep think paths
+- [Engineering metrics](docs/engineering-metrics.md) — quality / speed / cost / reliability pillars; [weekly loop](docs/weekly-benchmark-loop.md); `pnpm metrics:weekly`
+- [Workstation hardening](docs/workstation-hardening.md) — 8 GB RAM, `src-tauri/.cargo/config.toml`
+- [LLM routing](docs/llm-routing.md) — app-side LiteLLM aliases, hint / classifier / deep think paths
+- [Local-first models / LiteLLM proxy](docs/local-models.md) — operator config, Ollama·OpenRouter options, secrets model; [`config/litellm/`](config/litellm/README.md)
 - [Verification lanes](docs/verification-lanes.md)
 - [Rust dependency security](docs/rust-dependency-security.md) — `pnpm rust:deps` (audit + deny); policy in `src-tauri/deny.toml`
+- [Release readiness / RC sign-off](docs/release-readiness.md)
 - [Smoke checks](docs/smoke-checks.md)
 - [Prompt pack](docs/prompt-pack.md)
-- [Promptfoo](docs/promptfoo.md)
+- [Promptfoo](docs/promptfoo.md) — [eval suites / CI vs full / RC](docs/promptfoo-suites.md)
 - [Langfuse](docs/langfuse.md)
 - [Sentry](docs/sentry.md)
-- [MCP Setup](docs/mcp-setup.md)
-- [Obsidian Vault](docs/obsidian-vault.md) — committed starter under `Interviewforge-obsidian/`; drafts here, executable truth in `docs/` and `prompts/`
+- [MCP setup](docs/mcp-setup.md) — baseline vs local classes, extended servers (Filesystem, Memory, SQLite, Obsidian, Sentry admin); [recipes](docs/mcp-local-recipes.md); `pnpm mcp:precheck`
+- [Obsidian vault](docs/obsidian-vault.md) — `Interviewforge-obsidian/` starter + templates; promotion → git is canonical
 - [Runtime Observability](docs/runtime-observability.md)
 
 ## Constraints

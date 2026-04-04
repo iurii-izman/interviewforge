@@ -1,10 +1,14 @@
 # InterviewForge Benchmark Notes
 
+**RC context:** what counts as automated vs manual vs optional before a release candidate is [`release-readiness.md`](release-readiness.md). This file stays the **single place** for **measured** rows and label discipline.
+
+**Weekly loop / metrics pillars:** [`weekly-benchmark-loop.md`](weekly-benchmark-loop.md), [`engineering-metrics.md`](engineering-metrics.md).
+
 ## Policy
 
 No public latency, RAM, STT accuracy or cost claim should be treated as **measured** until validated on the target machine and test corpus. Until then, label claims **target** or **pending verification** (see [`docs/copy-sheet.md`](copy-sheet.md)).
 
-**Routing truth (model ids and call paths):** [`docs/llm-routing.md`](llm-routing.md) — keep benchmarks and runbooks aligned with it.
+**Routing truth (model ids and call paths):** [`docs/llm-routing.md`](llm-routing.md) — keep benchmarks and runbooks aligned with it. **Proxy / local upstream setup:** [`docs/local-models.md`](local-models.md).
 
 ## Labels (use consistently)
 

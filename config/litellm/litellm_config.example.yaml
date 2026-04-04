@@ -1,13 +1,12 @@
-# InterviewForge local LiteLLM proxy example.
-# Keep `model_name` aligned with the app settings / repo defaults.
-# If your upstream provider uses different deployment names, change only
-# `litellm_params.model` and keep `model_name` stable for the app.
+# InterviewForge — LiteLLM proxy example (operator / engineering station).
+# The app only sends OpenAI-style POST /v1/chat/completions with a `model` alias string.
+# This file defines how each alias maps upstream. Copy to your machine; do not commit secrets.
 #
-# Routing (see docs/llm-routing.md):
-#   - claude-haiku-4-5-20251001 → app "hint" + "classifier" defaults (fast hint + Stage C).
-#   - claude-sonnet-4-6-20250514 → app "deep think" default only.
+# Canonical app aliases and purposes: docs/llm-routing.md
+# Local-first / Ollama / OpenRouter guidance: docs/local-models.md
 
 model_list:
+  # --- Default cloud path (matches Rust defaults in src-tauri/src/litellm.rs) ---
   - model_name: claude-haiku-4-5-20251001
     litellm_params:
       model: anthropic/claude-haiku-4-5-20251001
@@ -18,8 +17,33 @@ model_list:
       model: anthropic/claude-sonnet-4-6
       api_key: os.environ/ANTHROPIC_API_KEY
 
-# Optional proxy auth for the application field "LiteLLM API key (если нужен)".
-# Uncomment if you want the local proxy to require a bearer token.
-#
+  # --- Optional: cheap / local classifier + fast hint (Ollama) ---
+  # Requires Ollama running locally and a LiteLLM-supported ollama/ id.
+  # If you add these, set app settings: defaultHintModel / defaultClassifierModel to the model_name.
+  #
+  # - model_name: if-local-classifier-hint
+  #   litellm_params:
+  #     model: ollama/llama3.2
+  #     api_base: http://127.0.0.1:11434
+  #
+  # - model_name: if-local-deep
+  #   litellm_params:
+  #     model: ollama/mistral
+  #     api_base: http://127.0.0.1:11434
+
+  # --- Optional: OpenRouter as upstream (single key for many models) ---
+  # Set OPENROUTER_API_KEY in the shell that starts LiteLLM. Map model_name to app settings as needed.
+  #
+  # - model_name: openrouter-haiku-class
+  #   litellm_params:
+  #     model: openrouter/anthropic/claude-3-5-haiku
+  #     api_key: os.environ/OPENROUTER_API_KEY
+  #
+  # - model_name: openrouter-strong
+  #   litellm_params:
+  #     model: openrouter/anthropic/claude-3-5-sonnet
+  #     api_key: os.environ/OPENROUTER_API_KEY
+
+# Optional: require a bearer token on the proxy itself (app stores this in Credential Manager).
 # litellm_settings:
-#   master_key: sk-local-proxy-key
+#   master_key: sk-local-proxy-key-placeholder

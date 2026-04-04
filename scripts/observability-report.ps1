@@ -108,6 +108,18 @@ $report = [ordered]@{
     } else {
       "Set -SessionId for a reminder string when doing release-candidate trace inspection in Langfuse UI."
     }
+    taxonomy = [ordered]@{
+      source_file = "src-tauri/src/observability.rs"
+      ingestion = "POST {LANGFUSE_BASE_URL}/api/public/ingestion batch: trace-create + generation-create"
+      path_type_values = @("hint_fast", "hint_deep", "classifier")
+      trace_name_field = "name equals path_type"
+      session_grouping_field = "sessionId"
+      generation_cost_field = "costDetails.total (USD estimate)"
+      generation_usage_fields = @("usage.promptTokens", "usage.completionTokens", "usage.totalTokens")
+      metadata_keys = @("provider", "model", "pathType", "detectedQuestionId")
+      environment_values = @("development", "production")
+      doc = "docs/langfuse.md"
+    }
   }
   notes = @(
     "Non-blocking: missing keys never prevent local dev or core app flows.",

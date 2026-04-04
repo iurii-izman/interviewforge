@@ -5,12 +5,18 @@
 | Layer | Role |
 |-------|------|
 | **This file** | Full canonical policy (human- and agent-readable). |
-| [`AGENTS.md`](../AGENTS.md) | Short entrypoint and links for Cursor/Codex-style agents. |
+| [`AGENTS.md`](../AGENTS.md) | Short entrypoint, verification commands, and doc index (Cursor-first; any agent may use it). |
+| [`CLAUDE.md`](../CLAUDE.md) | **Secondary-agent** onboarding pointer for Claude Code (and similar): read order, default review role; must not duplicate long policy — links here. |
 | [`.cursor/rules/`](../.cursor/rules/) | Editor-enforced snippets by glob; must stay aligned with this base. |
-| [`docs/mcp-setup.md`](mcp-setup.md) | MCP servers: baseline, local auth, exclusions. |
+| [`docs/agent-delegation-policy.md`](agent-delegation-policy.md) | Multi-agent **process**: task taxonomy, primary vs secondary, escalation, human gates, no-autopilot rules. |
+| [`docs/model-task-scorecard.md`](model-task-scorecard.md) | **Routing table**: task type → agent role → model class → review bar (process, not vendor SKUs). |
+| [`docs/mcp-setup.md`](mcp-setup.md) | MCP workstation: baseline, **class policy** (baseline / local / optional / high-trust), extended servers (Filesystem, Memory, SQLite, Obsidian, Sentry admin), onboarding, recipes in [`mcp-local-recipes.md`](mcp-local-recipes.md). |
+| [`docs/obsidian-vault.md`](obsidian-vault.md) | Obsidian **draft** vault: templates, promotion matrix; **git** remains canonical for spec, prompts, contracts, tasks. |
+| [`docs/local-models.md`](local-models.md) | LiteLLM **operator** layer (local-first, optional Ollama/OpenRouter); app routing truth stays in [`llm-routing.md`](llm-routing.md). |
+| [`docs/engineering-metrics.md`](engineering-metrics.md) | Metrics pillars (quality/speed/cost/reliability); [`weekly-benchmark-loop.md`](weekly-benchmark-loop.md) for ritual; [`workstation-hardening.md`](workstation-hardening.md) for low-RAM defaults. |
 | [`docs/cursor-start-prompt.md`](cursor-start-prompt.md) | Suggested first-turn instructions for Cursor (current repo state). |
 
-No separate `CLAUDE.md` — it would duplicate `AGENTS.md` + this file and drift. Claude/Codex sessions should read `AGENTS.md` and this document.
+**Non-duplication:** `AGENTS.md` and `CLAUDE.md` are **scoped entrypoints**. They summarize links and role defaults only. Long-form process lives in `agent-delegation-policy.md` and `model-task-scorecard.md`; product and safety truth stays in **this file**.
 
 ---
 
@@ -66,7 +72,7 @@ Build **InterviewForge** as a **Windows-first**, **local-first** **Tauri 2** des
 
 - Preserve output contract **`[TYPE]` / `[ANSWER]` / `[ADVICE]`** and parser compatibility unless spec and tests change together.
 - Ground content in user context; **do not invent** metrics, achievements, or facts.
-- When prompt behavior changes: update fixtures, Promptfoo configs, and [`prompt-output-contract.md`](prompt-output-contract.md) as needed.
+- When prompt behavior changes: update fixtures, Promptfoo configs, and [`prompt-output-contract.md`](prompt-output-contract.md) as needed. Eval layout and CI vs full vs RC: [`promptfoo-suites.md`](promptfoo-suites.md).
 
 ---
 
@@ -101,11 +107,13 @@ Details: [`verification-lanes.md`](verification-lanes.md).
 | `context7` | `npx @upstash/context7-mcp@latest` | Up-to-date library/docs lookup. |
 | `github` | `npx @modelcontextprotocol/server-github` | Repo/issue/PR context (token **local**). |
 | `linear` | Remote URL `https://mcp.linear.app/mcp` | Backlog/issues (OAuth via Cursor). |
-| `playwright` | `npx` + args `@playwright/mcp@latest` (see `.cursor/mcp.json`) | Browser/UI tooling in agent. |
+| `playwright` | `npx -y @playwright/mcp@latest` (see `.cursor/mcp.json`) | Browser/UI tooling in agent. |
 
-**Local-only:** `.cursor/mcp.local.json` (gitignored) — tokens, overrides, experimental servers. Example: [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json).
+**Local-only:** `.cursor/mcp.local.json` (gitignored) — tokens, overrides, experimental servers. Example: [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json). Copy-paste fragments: [`docs/mcp-local-recipes.md`](mcp-local-recipes.md).
 
-**Intentionally not MCP here:** Langfuse, Sentry, Obsidian — runtime or workflow tools, not Cursor MCP dependencies (see [`mcp-setup.md`](mcp-setup.md)).
+**Operational detail (class matrix, extended MCP, onboarding):** [`mcp-setup.md`](mcp-setup.md).
+
+**Baseline scope:** committed `.cursor/mcp.json` lists **only** `context7`, `github`, `linear`, `playwright` — **no `env` blocks**, no machine paths. **Langfuse** stays **runtime-only** (never a committed MCP dependency). **Optional workstation MCP** (Filesystem, Memory, SQLite, Obsidian, Sentry **API**/triage tools) is **documented** in [`mcp-setup.md`](mcp-setup.md) for **local-only** use unless the project explicitly promotes a server via checklist + this section.
 
 **Do not** commit secrets, PATs, or OAuth material. **Do not** add MCP servers to the committed baseline without updating this section and `mcp-setup.md`.
 
@@ -116,6 +124,7 @@ Details: [`verification-lanes.md`](verification-lanes.md).
 - **One milestone / task at a time** — follow [`tasks.md`](tasks.md) and [`implementation-plan.md`](implementation-plan.md).
 - After substantive work: build/test, summarize changes, assumptions, and blockers.
 - Align with [`spec.md`](spec.md) for contracts and UX.
+- **Multi-agent:** default **primary** = implementation owner (often Cursor); default **secondary** = review/validation (e.g. Claude Code). Use [`agent-delegation-policy.md`](agent-delegation-policy.md) for escalation and human gates; use [`model-task-scorecard.md`](model-task-scorecard.md) for task routing. Do not override §§1–9 of this file with agent-local instructions.
 
 ---
 
@@ -125,6 +134,9 @@ If you change product boundaries, verification truth model, or MCP baseline, upd
 
 1. This file  
 2. [`AGENTS.md`](../AGENTS.md) if the entrypoint must reflect it  
-3. [`.cursor/rules/general.mdc`](../.cursor/rules/general.mdc) if always-on editor rules must match  
-4. [`docs/mcp-setup.md`](mcp-setup.md) for MCP-only details  
-5. [`README.md`](../README.md) control-plane list if discoverability matters  
+3. [`CLAUDE.md`](../CLAUDE.md) if secondary-agent read order or role defaults must reflect it  
+4. [`docs/agent-delegation-policy.md`](agent-delegation-policy.md) / [`docs/model-task-scorecard.md`](model-task-scorecard.md) if delegation or routing tables change (keep them in sync)  
+5. [`.cursor/rules/general.mdc`](../.cursor/rules/general.mdc) if always-on editor rules must match  
+6. [`docs/mcp-setup.md`](mcp-setup.md) for MCP-only details  
+7. [`README.md`](../README.md) control-plane list if discoverability matters  
+8. [`docs/llm-routing.md`](llm-routing.md) and [`docs/local-models.md`](local-models.md) if default model aliases or LiteLLM operator guidance changes (keep [`config/litellm/litellm_config.example.yaml`](../config/litellm/litellm_config.example.yaml) `model_name` values aligned with Rust defaults unless intentionally migrating).  

@@ -23,12 +23,22 @@
     "promptfoo:whoami": "promptfoo auth whoami",
     "promptfoo:eval": "promptfoo eval -c promptfooconfig.yaml",
     "promptfoo:eval:domains": "pwsh -File scripts/promptfoo-domain-eval.ps1",
-    "promptfoo:eval:full": "promptfoo eval -c promptfooconfig.full.yaml && pnpm promptfoo:eval:domains && promptfoo eval -c promptfooconfig.classifier.yaml",
+    "promptfoo:eval:redteam": "promptfoo eval -c promptfooconfig.redteam.yaml",
+    "promptfoo:eval:full": "promptfoo eval -c promptfooconfig.full.yaml && pnpm promptfoo:eval:domains && promptfoo eval -c promptfooconfig.classifier.yaml && pnpm promptfoo:eval:redteam",
+    "promptfoo:eval:rc": "pnpm promptfoo:eval:full && pnpm prompt:check && pnpm observability:report",
     "prompt:check": "pwsh -File scripts/check-prompt-layer.ps1",
     "benchmark:evidence": "pwsh -File scripts/benchmark-evidence-scaffold.ps1",
+    "metrics:weekly": "pwsh -NoLogo -NoProfile -File scripts/weekly-metrics-snapshot.ps1",
+    "metrics:weekly:save": "pwsh -NoLogo -NoProfile -File scripts/weekly-metrics-snapshot.ps1 -Save",
     "rust:audit": "cargo audit --file src-tauri/Cargo.lock",
     "rust:deny": "cargo deny --manifest-path src-tauri/Cargo.toml check",
-    "rust:deps": "pnpm rust:audit && pnpm rust:deny"
+    "rust:deps": "pnpm rust:audit && pnpm rust:deny",
+    "mcp:precheck": "pwsh -File scripts/mcp-precheck.ps1",
+    "release:rc-signoff": "pwsh -NoLogo -NoProfile -File scripts/rc-signoff.ps1",
+    "release:bundle-report": "pwsh -NoLogo -NoProfile -File scripts/tauri-build-report.ps1"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "@sentry/browser": "^10.47.0",

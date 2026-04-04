@@ -44,3 +44,7 @@ Secrets must never be committed.
 - No DSN or tokens in the repository.
 - Local development must work with zero Sentry variables.
 - Prefer low noise until real traffic patterns exist; see [`runtime-observability.md`](runtime-observability.md) for how this fits Promptfoo and CI.
+
+## Cursor MCP (optional, separate from runtime)
+
+If you use a **Sentry admin / triage MCP** (org API), it is **local-only** policy and uses credentials such as `SENTRY_AUTH_TOKEN` — not the app `SENTRY_DSN`. See [`mcp-setup.md`](mcp-setup.md) § Sentry MCP and [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 9.

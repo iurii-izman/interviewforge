@@ -75,6 +75,12 @@ rust-deps:
   just rust-audit
   just rust-deny
 
+rc-signoff:
+  pnpm release:rc-signoff
+
+bundle-report:
+  pnpm release:bundle-report
+
 notes:
   @echo "Run app: pnpm tauri dev"
   @echo "Lane 1 (compile + unit): pnpm smoke  (or: just smoke)"
@@ -86,4 +92,6 @@ notes:
   @echo "Verification model: docs/verification-lanes.md"
   @echo "Observability config JSON: pnpm observability:report (or: just observability-report); env list: pnpm observability:check"
   @echo "Prompt eval: just promptfoo-eval"
+  @echo "RC / release readiness: docs/release-readiness.md; one-shot: pnpm release:rc-signoff (or: just rc-signoff)"
+  @echo "Bundle artifact JSON: pnpm release:bundle-report (after pnpm tauri build; or: just bundle-report)"
   @echo "Next: continue from current milestone state in docs/tasks.md"

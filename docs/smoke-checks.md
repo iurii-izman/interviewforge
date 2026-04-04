@@ -49,18 +49,21 @@ Same tests as `cargo test`, parallel runner (requires [cargo-nextest](https://ne
 pnpm test:rust:nextest
 ```
 
-### Expanded RC gate
+### Release candidate (RC) gate
 
-Expanded RC gate:
+**Canonical index:** [`release-readiness.md`](release-readiness.md) — automated vs manual vs optional, `pnpm release:rc-signoff`, bundle report, Obsidian template pointer.
+
+**Narrow deterministic bundle** (full Promptfoo + static prompt layer + observability JSON; does not replace `pnpm verify` or `pnpm rust:deps`):
 
 ```bash
-pnpm promptfoo:eval:full
-pnpm observability:report
+pnpm promptfoo:eval:rc
 ```
 
-Optional quick env listing (Process/User/Machine only): `pnpm observability:check`. The report JSON may also detect `VITE_SENTRY_DSN` in selected `.env*` files — see `docs/runtime-observability.md`.
+Equivalent manual steps: `pnpm promptfoo:eval:full`, `pnpm prompt:check`, `pnpm observability:report` — see [`promptfoo-suites.md`](promptfoo-suites.md).
 
-Prompt layer (non-placeholder + marker substrings): `pnpm prompt:check`. Full Promptfoo including domain markdown: `pnpm promptfoo:eval:full` — see `docs/promptfoo.md`.
+**One ordered local chain** (Rust deps + `verify` + full Promptfoo + observability report + B02 JSON): `pnpm release:rc-signoff` — see [`release-readiness.md`](release-readiness.md).
+
+Optional quick env listing (Process/User/Machine only): `pnpm observability:check`. The report JSON may also detect `VITE_SENTRY_DSN` in selected `.env*` files and includes **`langfuse.taxonomy`** — see `docs/runtime-observability.md` and [`langfuse.md`](langfuse.md).
 
 Rust dependency policy (local; same tools as CI after Clippy): `pnpm rust:deps` — runs `cargo audit` then `cargo deny`. Policy and interpretation: [`rust-dependency-security.md`](rust-dependency-security.md).
 

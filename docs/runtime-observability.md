@@ -16,30 +16,34 @@ Frontend Sentry is **implemented**, not “planned.” It is **off** until `VITE
 
 ## Promptfoo
 
-- **Role:** deterministic prompt/output contract regression (automation lane).
+- **Role:** deterministic prompt/output contract regression (automation lane). **CI:** `pnpm promptfoo:eval` (compact). **Deeper:** `pnpm promptfoo:eval:full` + [`promptfoo-suites.md`](promptfoo-suites.md).
 - **Not a substitute** for Sentry or Langfuse verification.
 
 ## MCP rule
 
-Neither Langfuse nor Sentry should be implemented as Cursor MCP dependencies for this project. They are runtime systems, not coding-context systems. Committed MCP baseline and exclusions: [`mcp-setup.md`](mcp-setup.md), [`ai-rules-base.md`](ai-rules-base.md) §9.
+**Langfuse** must not become a Cursor MCP dependency — it is **runtime** LLM observability only ([`langfuse.md`](langfuse.md)).
+
+**Sentry (app runtime)** uses `SENTRY_DSN` / `VITE_SENTRY_DSN` in the running app — that is **not** MCP. An optional **Sentry admin / triage MCP** (org API token) is **local-only** policy, documented in [`mcp-setup.md`](mcp-setup.md) § Sentry MCP — it does **not** replace or duplicate runtime capture.
+
+Committed baseline and class policy: [`mcp-setup.md`](mcp-setup.md), [`ai-rules-base.md`](ai-rules-base.md) §9.
 
 ## Verification commands (what each proves)
 
 | Command | Proves | Does **not** prove |
 |---------|--------|---------------------|
-| `pnpm observability:report` | JSON snapshot: env + optional `VITE_SENTRY_DSN` in checked `.env*` files (see `report_scope` in output) | Events reached Sentry or Langfuse |
+| `pnpm observability:report` | JSON snapshot: env + optional `VITE_SENTRY_DSN` in checked `.env*` files; **`langfuse.taxonomy`** field reference (see [`langfuse.md`](langfuse.md)) | Events reached Sentry or Langfuse |
 | `pnpm observability:check` | Which vars exist on Process/User/Machine | `.env*` contents (use report for Vite DSN hint) |
 | `pnpm promptfoo:eval` | Prompt contracts | Runtime telemetry |
 | `pnpm test:automation` (alias `pnpm test:acceptance`) | Mock-backed UI | Real LLM → Langfuse path |
 
-**Release-candidate / nightly:** after real LLM traffic, use Sentry and Langfuse **dashboards** (or a deliberate test error) to confirm delivery. That step is manual by design.
+**Release candidate:** full sign-off index in [`release-readiness.md`](release-readiness.md). Deterministic slice only: `pnpm promptfoo:eval:rc`. After real LLM traffic, use Sentry and Langfuse **dashboards** per [`langfuse.md`](langfuse.md) / [`sentry.md`](sentry.md); dashboard proof remains manual by design.
 
 ## Automation / RC script bundle
 
 - Deterministic CI-style gate (no real telemetry):  
   `pnpm promptfoo:eval`, `pnpm test:automation`
-- Expanded local gate often paired with observability config:  
-  `pnpm promptfoo:eval:full`, `pnpm observability:report`
+- Expanded local / RC-style gate:  
+  `pnpm promptfoo:eval:rc` (includes full Promptfoo + `prompt:check` + `observability:report`)
 
 **Deepgram** is not sent to Sentry/Langfuse by default. Use the local log and [`runtime-bringup.md`](runtime-bringup.md) § *Deepgram runtime diagnostics* (`pnpm deepgram:evidence`).
 

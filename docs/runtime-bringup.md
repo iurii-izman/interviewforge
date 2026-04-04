@@ -17,7 +17,8 @@ This is intentionally narrower than a full release checklist.
 
 Codex can prepare the non-secret scaffolding:
 
-- LiteLLM config template: `config/litellm/litellm_config.example.yaml`
+- LiteLLM config template: `config/litellm/litellm_config.example.yaml` (see [`config/litellm/README.md`](../config/litellm/README.md))
+- Local-first / optional upstreams: [`docs/local-models.md`](local-models.md)
 - app settings example: `config/app/settings.example.json`
 - proxy health check: `scripts/litellm-health.ps1`
 - proxy request check: `scripts/litellm-chat.ps1`

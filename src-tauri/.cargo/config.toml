@@ -1,0 +1,10 @@
+# InterviewForge — conservative Cargo defaults for Windows dev on limited RAM (e.g. 8 GB).
+# This manifest lives under src-tauri/ so Cargo applies this config when building the app crate.
+# Reversible. Override:
+#   $env:CARGO_BUILD_JOBS = "2"
+#   cargo build -j 4 --manifest-path src-tauri/Cargo.toml
+#
+# Rationale: each parallel rustc job can consume large RAM; oversubscription causes paging.
+
+[build]
+jobs = 1

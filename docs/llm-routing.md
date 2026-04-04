@@ -1,8 +1,9 @@
 # LLM routing (LiteLLM)
 
-This document is the **explicit routing policy** for the current stack: one OpenAI-compatible gateway (LiteLLM proxy), model ids as **aliases** resolved by the proxy config, and three separate **call purposes** in the Rust backend.
+This document is the **app-side** routing policy: one OpenAI-compatible gateway (LiteLLM proxy), model ids as **alias strings** sent by the app, and three separate **call purposes** in the Rust backend. Each alias is resolved to an upstream by **your** LiteLLM `model_list` (not by this doc).
 
-It is **not** a provider roadmap: no Ollama, no extra vendors beyond what you configure in LiteLLM.
+**Operator / local-first examples** (Ollama, OpenRouter, secrets, fallbacks): [`local-models.md`](local-models.md).  
+**Example proxy yaml:** [`config/litellm/litellm_config.example.yaml`](../config/litellm/litellm_config.example.yaml).
 
 ## Transport and endpoint
 
@@ -41,14 +42,16 @@ Source: `src-tauri/src/litellm.rs`, `src-tauri/src/llm_commands.rs`.
 
 **Cost / SQLite labels:** fast → `llm_hint`; deep → `llm_deep_think`; classifier → `llm_classifier` (via detector pipeline).
 
-## Local LiteLLM example mapping
+## LiteLLM example mapping (operator)
 
-The repo ships `config/litellm/litellm_config.example.yaml`. Keep **`model_name`** values equal to the app alias strings above; change **`litellm_params.model`** if your provider uses different upstream ids.
+The repo ships [`config/litellm/litellm_config.example.yaml`](../config/litellm/litellm_config.example.yaml). Keep **`model_name`** values equal to the app alias strings you use in settings (defaults in the table above), unless you intentionally override settings to new aliases (e.g. local `if-local-*` names from [`local-models.md`](local-models.md)).
 
-**Intended split for the example file:**
+**Default example split:**
 
-- `claude-haiku-4-5-20251001` → fast hint + classifier (Haiku-class, low temperature in app for classifier).
-- `claude-sonnet-4-6-20250514` → Deep Think only (Sonnet-class).
+- `claude-haiku-4-5-20251001` → fast hint + classifier (Haiku-class upstream; classifier uses low temperature in app).
+- `claude-sonnet-4-6-20250514` → Deep Think only (Sonnet-class upstream).
+
+Change only **`litellm_params.model`** (and `api_key` source) when the upstream id differs; keep **`model_name`** stable for the app unless you change app settings to match.
 
 ## Operator-controlled vs app-controlled
 
@@ -62,6 +65,7 @@ The repo ships `config/litellm/litellm_config.example.yaml`. Keep **`model_name`
 
 ## Related docs
 
+- Local-first proxy / Ollama / OpenRouter: [`local-models.md`](local-models.md)
 - Bring-up and B02 proof: [`runtime-bringup.md`](runtime-bringup.md)
 - Benchmarks and **measured** discipline: [`benchmarks.md`](benchmarks.md)
 - Prompt assembly: [`prompt-pack.md`](prompt-pack.md), [`context-builder.md`](context-builder.md)

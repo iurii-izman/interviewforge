@@ -30,8 +30,16 @@ Thumbs.db
 # Local diagnostics captures (DG-03)
 evidence/
 
+# Local weekly metrics / observability JSON dumps (optional -Save flags)
+reports/
+
 # Local secrets and exports
 exports/
 debug-dumps/
 .cursor/mcp.local.json
-Interviewforge-obsidian/
+
+# Local Promptfoo provider configs (keys / provider-backed evals)
+promptfooconfig.*.local.yaml
+
+# Personal Obsidian data (optional): keep a copy outside the repo or use a subfolder gitignored locally.
+# The committed starter vault is Interviewforge-obsidian/ — do not list the whole vault here.
