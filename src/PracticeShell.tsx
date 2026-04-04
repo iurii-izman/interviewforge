@@ -131,10 +131,12 @@ export default function PracticeShell() {
       setStatus((prev) => applyStatusEvent(prev, msg));
     });
     await invoke("register_stream_channels", {
-      transcript: chT,
-      hint: chH,
-      cost: chC,
-      status: chS,
+      dto: {
+        transcript: chT,
+        hint: chH,
+        cost: chC,
+        status: chS,
+      },
     });
     setStreamsReady(true);
   }
@@ -240,8 +242,10 @@ export default function PracticeShell() {
     setError(null);
     try {
       const id = await invoke<string>("create_session_draft", {
-        profileId: pid,
-        domainProfileId: did,
+        dto: {
+          profileId: pid,
+          domainProfileId: did,
+        },
       });
       await loadSessionsForProfile(pid);
       setSessionId(id);
@@ -262,8 +266,10 @@ export default function PracticeShell() {
     setError(null);
     try {
       const dq = await invoke<string>("practice_register_typed_question", {
-        sessionId: sid,
-        questionText: q,
+        params: {
+          sessionId: sid,
+          questionText: q,
+        },
       });
       setPreparedText(q);
       setDetectedQuestionId(dq);
@@ -293,8 +299,10 @@ export default function PracticeShell() {
       return detectedQuestionId();
     }
     const dq = await invoke<string>("practice_register_typed_question", {
-      sessionId: sid,
-      questionText: q,
+      params: {
+        sessionId: sid,
+        questionText: q,
+      },
     });
     setPreparedText(q);
     setDetectedQuestionId(dq);
@@ -317,9 +325,11 @@ export default function PracticeShell() {
         return;
       }
       await invoke("llm_run_hint", {
-        sessionId: sid,
-        detectedQuestionId: dq,
-        deepThink,
+        params: {
+          sessionId: sid,
+          detectedQuestionId: dq,
+          deepThink,
+        },
       });
     } catch (e) {
       setHintUiPhase("failed");

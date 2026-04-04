@@ -1,19 +1,22 @@
 //! Deepgram streaming STT over WebSocket → `TranscriptStreamEvent` + SQLite upserts (Milestone 8).
 //! Audio: optional Windows WASAPI loopback (`wasapi_loopback: true` on start) or `deepgram_stt_push_pcm` — same channel.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
+use std::{fs, io::Write};
 
 use futures_util::{SinkExt, StreamExt};
-use http::Request;
+use http::Uri;
 use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 use tokio::time::{interval, sleep};
 use tokio_tungstenite::connect_async;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::ClientRequestBuilder;
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 
@@ -31,6 +34,8 @@ const DEEPGRAM_HOST: &str = "api.deepgram.com";
 const MAX_CONNECT_ATTEMPTS: u32 = 3;
 const BACKOFF_MS: &[u64] = &[1000, 2000, 4000];
 const KEEPALIVE_SECS: u64 = 8;
+const APP_SERVICE_DIR: &str = "com.interviewforge.app";
+const DEEPGRAM_LOG_FILE: &str = "deepgram-runtime.log";
 
 #[derive(Clone)]
 pub struct DeepgramSttState {
@@ -79,6 +84,34 @@ impl DeepgramSttState {
     }
 }
 
+fn deepgram_log_path() -> Option<PathBuf> {
+    let base = dirs::data_local_dir()?;
+    Some(
+        base.join(APP_SERVICE_DIR)
+            .join("logs")
+            .join(DEEPGRAM_LOG_FILE),
+    )
+}
+
+fn log_deepgram(message: impl AsRef<str>) {
+    let Some(path) = deepgram_log_path() else {
+        eprintln!("deepgram log path unavailable: {}", message.as_ref());
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let line = format!(
+        "{} [deepgram] {}\n",
+        chrono::Utc::now().to_rfc3339(),
+        message.as_ref()
+    );
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = file.write_all(line.as_bytes());
+    }
+    eprintln!("[deepgram] {}", message.as_ref());
+}
+
 fn send_status(
     s: &tauri::ipc::Channel<StatusStreamEvent>,
     phase: &str,
@@ -103,21 +136,24 @@ fn send_idle(s: &tauri::ipc::Channel<StatusStreamEvent>) -> Result<(), String> {
     )
 }
 
-fn build_listen_request(api_key: &str, language_setting: &str) -> Result<Request<()>, String> {
+fn build_listen_request(
+    api_key: &str,
+    language_setting: &str,
+) -> Result<http::Request<()>, String> {
     let lang = match language_setting.trim().to_lowercase().as_str() {
         "en" => "en-US",
         "ru" => "ru",
         _ => "multi",
     };
-    let uri = format!(
+    let uri_str = format!(
         "wss://{DEEPGRAM_HOST}/v1/listen?encoding=linear16&sample_rate=16000&channels=1&model=nova-3&interim_results=true&punctuate=true&smart_format=true&language={lang}"
     );
-    Request::builder()
-        .method("GET")
-        .uri(uri)
-        .header("Authorization", format!("Token {api_key}"))
-        .header("Host", DEEPGRAM_HOST)
-        .body(())
+    let uri: Uri = uri_str
+        .parse()
+        .map_err(|e: http::uri::InvalidUri| e.to_string())?;
+    ClientRequestBuilder::new(uri)
+        .with_header("Authorization", format!("Token {}", api_key.trim()))
+        .into_client_request()
         .map_err(|e| e.to_string())
 }
 
@@ -197,7 +233,7 @@ async fn handle_server_text(
     t: &tauri::ipc::Channel<TranscriptStreamEvent>,
     c: Option<&tauri::ipc::Channel<CostStreamEvent>>,
     active_chunk: &mut Option<String>,
-    prompts_dir: &PathBuf,
+    prompts_dir: &Path,
 ) -> Result<(), String> {
     let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
 
@@ -269,7 +305,7 @@ async fn handle_server_text(
             let txt = transcript.clone();
             let tc = t.clone();
             let cc = c.cloned();
-            let pd = prompts_dir.clone();
+            let pd = prompts_dir.to_path_buf();
             let _ = tokio::task::spawn_blocking(move || match Db::open_path(db_path) {
                 Ok(db) => {
                     let stage_c = crate::litellm::LitellmStageC { prompts_dir: pd };
@@ -295,6 +331,7 @@ async fn handle_server_text(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_one_connection(
     api_key: &str,
     language: &str,
@@ -307,9 +344,13 @@ async fn run_one_connection(
     prompts_dir: PathBuf,
 ) -> Result<(), String> {
     let req = build_listen_request(api_key, language)?;
+    log_deepgram(format!(
+        "websocket_handshake_start session_id={session_id} host={DEEPGRAM_HOST}"
+    ));
     let (mut ws, _) = connect_async(req)
         .await
         .map_err(|e| format!("WebSocket: {e}"))?;
+    log_deepgram(format!("websocket_handshake_ok session_id={session_id}"));
 
     send_status(&s, "listening", Some("deepgram connected"), Some("nova-3"))?;
 
@@ -371,10 +412,12 @@ async fn run_one_connection(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_deepgram_worker(
     api_key: String,
     language: String,
     session_id: String,
+    wasapi_loopback: bool,
     prompts_dir: PathBuf,
     t: tauri::ipc::Channel<TranscriptStreamEvent>,
     c: Option<tauri::ipc::Channel<CostStreamEvent>>,
@@ -398,9 +441,7 @@ fn run_deepgram_worker(
     };
 
     fn is_deepgram_non_retryable(err: &str) -> bool {
-        err.starts_with("Deepgram error:")
-            || err.contains("401")
-            || err.contains("403")
+        err.starts_with("Deepgram error:") || err.contains("401") || err.contains("403")
     }
 
     let rt = match tokio::runtime::Builder::new_multi_thread()
@@ -409,11 +450,15 @@ fn run_deepgram_worker(
     {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("deepgram: runtime: {e}");
+            log_deepgram(format!("worker runtime init failed: {e}"));
             let _ = send_idle(&s);
             return;
         }
     };
+
+    log_deepgram(format!(
+        "worker_begin session_id={session_id} language={language} wasapi_loopback={wasapi_loopback} max_connect_attempts={MAX_CONNECT_ATTEMPTS}"
+    ));
 
     rt.block_on(async move {
         let mut audio_rx = audio_rx;
@@ -422,6 +467,10 @@ fn run_deepgram_worker(
             if cancel.load(Ordering::SeqCst) {
                 break;
             }
+            log_deepgram(format!(
+                "connect_attempt attempt={} max={MAX_CONNECT_ATTEMPTS} session_id={session_id}",
+                attempt + 1
+            ));
             if attempt > 0 {
                 let _ = send_status(
                     &s,
@@ -457,7 +506,7 @@ fn run_deepgram_worker(
                     break;
                 }
                 Err(e) => {
-                    eprintln!("deepgram: connection ended: {e}");
+                    log_deepgram(format!("worker connection ended: {e}"));
                     last_err = Some(e.clone());
                     if is_deepgram_non_retryable(&e) {
                         break;
@@ -468,6 +517,7 @@ fn run_deepgram_worker(
 
         if let Some(e) = last_err {
             if !cancel.load(Ordering::SeqCst) {
+                log_deepgram(format!("worker terminal error: {e}"));
                 let _ = send_status(
                     &s,
                     "stt_error",
@@ -477,6 +527,7 @@ fn run_deepgram_worker(
             }
         }
 
+        log_deepgram("worker sending idle detail");
         let _ = send_idle(&s);
     });
 }
@@ -521,24 +572,37 @@ pub fn deepgram_stt_start(
         return Err("Сначала остановите mock STT.".into());
     }
 
-    {
-        let g = dg
-            .inner
-            .lock()
-            .map_err(|_| "deepgram inner lock poisoned".to_string())?;
-        if g.is_some() {
-            return Err("Deepgram STT уже запущен.".into());
-        }
-    }
-
-    {
+    let running_now = {
         let g = dg
             .running
             .lock()
             .map_err(|_| "deepgram state lock poisoned".to_string())?;
-        if *g {
-            return Err("Deepgram STT уже запущен.".into());
+        *g
+    };
+    if running_now {
+        log_deepgram("start rejected: running flag already true");
+        return Err("Deepgram STT уже запущен.".into());
+    }
+
+    let stale_handle = {
+        let mut g = dg
+            .inner
+            .lock()
+            .map_err(|_| "deepgram inner lock poisoned".to_string())?;
+        if g.is_some() {
+            log_deepgram("start: stale inner handle detected while running=false; cleaning up");
         }
+        g.take()
+    };
+    if let Some(h) = stale_handle {
+        if let Some(lj) = h.loopback_join {
+            log_deepgram("start cleanup: joining stale WASAPI loopback thread");
+            let _ = lj.join();
+        }
+        drop(h.audio_tx);
+        log_deepgram("start cleanup: joining stale worker thread");
+        let _ = h.join.join();
+        log_deepgram("start cleanup: stale worker join finished");
     }
 
     let api_key = load_deepgram_key()?;
@@ -577,6 +641,10 @@ pub fn deepgram_stt_start(
 
     dg.cancel.store(false, Ordering::SeqCst);
     dg.mark_running(true)?;
+    log_deepgram(format!(
+        "start accepted: session_id={session_id}, wasapi_loopback={}",
+        use_loopback
+    ));
 
     let (audio_tx, audio_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
     let cancel = dg.cancel.clone();
@@ -607,6 +675,7 @@ pub fn deepgram_stt_start(
                 api_key,
                 language,
                 sid,
+                use_loopback,
                 prompts_dir,
                 t,
                 c,
@@ -629,6 +698,7 @@ pub fn deepgram_stt_start(
             loopback_join,
         });
     }
+    log_deepgram("start completed: inner handle stored");
 
     Ok(())
 }
@@ -636,20 +706,29 @@ pub fn deepgram_stt_start(
 /// Stops Deepgram worker (cooperative); closes audio sender so the async loop can exit.
 #[tauri::command(rename_all = "camelCase")]
 pub fn deepgram_stt_stop(dg: State<'_, DeepgramSttState>) -> Result<(), String> {
+    log_deepgram("stop requested");
     dg.request_stop();
     let mut g = dg
         .inner
         .lock()
         .map_err(|_| "deepgram inner lock poisoned".to_string())?;
     if let Some(h) = g.take() {
+        log_deepgram("stop: inner handle taken");
         if let Some(lj) = h.loopback_join {
+            log_deepgram("stop: joining WASAPI loopback thread");
             let _ = lj.join();
         }
+        log_deepgram("stop: dropping audio sender");
         drop(h.audio_tx);
+        log_deepgram("stop: joining worker thread");
         let _ = h.join.join();
+        log_deepgram("stop: worker join finished");
+    } else {
+        log_deepgram("stop: no inner handle present");
     }
     dg.mark_running(false)?;
     dg.cancel.store(false, Ordering::SeqCst);
+    log_deepgram("stop completed: running=false cancel=false");
     Ok(())
 }
 
@@ -664,6 +743,7 @@ pub fn deepgram_stt_push_pcm(dg: State<'_, DeepgramSttState>, pcm: Vec<u8>) -> R
         .lock()
         .map_err(|_| "deepgram inner lock poisoned".to_string())?;
     let Some(h) = g.as_ref() else {
+        log_deepgram("push_pcm rejected: deepgram not running");
         return Err("Deepgram STT не запущен.".into());
     };
     h.audio_tx

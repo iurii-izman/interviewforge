@@ -1,49 +1,40 @@
-# Langfuse Integration Plan
+# Langfuse
 
 ## Purpose
 
-Langfuse is planned for LLM observability in InterviewForge.
+Optional LLM observability for the **real Rust / LiteLLM path**: traces and generations keyed by session and path metadata. Optional and non-blocking.
 
-Primary uses:
+## What the code does today
 
-- trace prompt execution
-- inspect provider/model metadata
-- observe request/response flow
-- compare prompt revisions once real model calls exist
+- **Location:** `src-tauri/src/observability.rs`
+- **Hook:** `on_llm_completed` runs after token/cost are known (same timing as SQLite persistence intent in comments).
+- **Transport:** fire-and-forget HTTP `POST` to `{LANGFUSE_BASE_URL}/api/public/ingestion` (batch: trace-create + generation-create).
+- **Auth:** `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` (Basic), read only from environment — never from SQLite or logs.
+- **Failures:** logged to Sentry as a warning **only if** Rust Sentry was initialized; Langfuse errors never block hint/classifier/deep-think flows.
 
-## Current status
-
-Runtime wiring is active in `src-tauri/src/observability.rs`.
-
-- `on_llm_completed` now sends a fire-and-forget batch to Langfuse legacy ingestion (`/api/public/ingestion`)
-- auth uses local env vars only (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`)
-- failures are non-fatal and must not block hint/classifier paths
-
-Secrets must never be committed.
-
-## Required local variables
+## Environment variables (optional)
 
 - `LANGFUSE_PUBLIC_KEY`
 - `LANGFUSE_SECRET_KEY`
-- `LANGFUSE_BASE_URL`
+- `LANGFUSE_BASE_URL` (no trailing slash required; code trims)
 
-## Integration timing
+If any of the three is missing, ingestion is skipped with no error surface to the user.
 
-Activated after the LiteLLM path became real.
+Secrets must never be committed.
 
-## Current integration points
+## Verification (truthful split)
 
-- LiteLLM / LLM client path
-- trace metadata for:
-  - provider
-  - model
-  - session id
-  - path type
-  - detected question id
-  - token/cost metadata
+1. **Configuration snapshot**  
+   `pnpm observability:report` — see `langfuse.*_environment` and `status`. Confirms keys exist in Process/User/Machine for this machine context, not that Langfuse accepted payloads.
+
+2. **Manual proof (dashboard)**  
+   Run a real hint under `pnpm tauri dev` with LiteLLM + Langfuse env set, then open the Langfuse UI and inspect traces (optionally filter by `sessionId` from the app). Use `-SessionId` on the report script only as a reminder string in JSON — **the script does not call Langfuse APIs**.
+
+3. **Not covered**  
+   Automated trace quality checks, prompt diff workflows, and CI verification of Langfuse — out of scope; mock-backed Playwright does not exercise this path.
 
 ## Rules
 
-- no secrets in repo
-- integration must be optional in local development
-- observability must not block core app behavior
+- No secrets in repo.
+- Integration must remain optional for local development.
+- Observability must not block core app behavior.

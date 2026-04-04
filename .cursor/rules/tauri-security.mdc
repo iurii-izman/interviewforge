@@ -6,6 +6,8 @@ globs:
   - "src/**/*.tsx"
 alwaysApply: false
 ---
+See `docs/ai-rules-base.md` §§3–4 (architecture, Tauri, privacy).
+
 Keep Tauri capabilities explicit and minimal.
 Do not broaden permissions unless required by the current milestone.
 Treat every command and plugin as a security boundary.

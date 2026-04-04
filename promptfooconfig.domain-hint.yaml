@@ -1,0 +1,18 @@
+description: Check prompts/hint.md contract documentation (deterministic)
+
+providers:
+  - id: echo
+    label: domain-md-echo
+
+prompts:
+  - file://prompts/hint.md
+
+tests:
+  - description: hint.md section headers documented
+    assert:
+      - type: contains
+        value: "[TYPE]"
+      - type: contains
+        value: "[ANSWER]"
+      - type: contains
+        value: "[ADVICE]"

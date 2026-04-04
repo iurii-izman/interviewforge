@@ -1,0 +1,16 @@
+description: Check prompts/practice.md content (deterministic)
+
+providers:
+  - id: echo
+    label: domain-md-echo
+
+prompts:
+  - file://prompts/practice.md
+
+tests:
+  - description: practice.md markers
+    assert:
+      - type: contains
+        value: llm_run_hint
+      - type: contains
+        value: detected_question

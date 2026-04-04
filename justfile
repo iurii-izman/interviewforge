@@ -22,9 +22,14 @@ tauri-build:
 cargo-check:
   cargo check --manifest-path src-tauri/Cargo.toml
 
+smoke:
+  pnpm smoke
+
 verify:
-  pnpm build
-  cargo check --manifest-path src-tauri/Cargo.toml
+  pnpm verify
+
+automation-test:
+  pnpm test:automation
 
 promptfoo-whoami:
   pnpm exec promptfoo auth whoami
@@ -34,6 +39,15 @@ promptfoo-eval:
 
 observability-check:
   pwsh -NoLogo -NoProfile -File scripts/check-observability.ps1
+
+observability-report:
+  pnpm observability:report
+
+deepgram-evidence:
+  pnpm deepgram:evidence
+
+deepgram-log:
+  pnpm deepgram:log
 
 check-structure:
   @echo "Repo control-plane files:"
@@ -48,8 +62,28 @@ check-structure:
   @echo "  package.json, vite.config.ts, src/*"
   @echo "  src-tauri/Cargo.toml, src-tauri/tauri.conf.json"
 
+benchmark-evidence:
+  pwsh -NoLogo -NoProfile -File scripts/benchmark-evidence-scaffold.ps1
+
+rust-audit:
+  cargo audit --file src-tauri/Cargo.lock
+
+rust-deny:
+  cargo deny --manifest-path src-tauri/Cargo.toml check
+
+rust-deps:
+  just rust-audit
+  just rust-deny
+
 notes:
   @echo "Run app: pnpm tauri dev"
-  @echo "Verify build: just verify"
+  @echo "Lane 1 (compile + unit): pnpm smoke  (or: just smoke)"
+  @echo "Lane 2 (CI-parity: smoke + Promptfoo + mock Playwright): pnpm verify  (or: just verify)"
+  @echo "Lane 2 only (Playwright): pnpm test:automation  (alias: pnpm test:acceptance; or: just automation-test)"
+  @echo "Lane 3 (real Tauri + services): docs/runtime-bringup.md, scripts/runtime-b02-report.ps1"
+  @echo "Benchmark row scaffold (after lane 3): pnpm benchmark:evidence (or: just benchmark-evidence)"
+  @echo "Rust deps (audit + deny): pnpm rust:deps (or: just rust-deps); policy: docs/rust-dependency-security.md"
+  @echo "Verification model: docs/verification-lanes.md"
+  @echo "Observability config JSON: pnpm observability:report (or: just observability-report); env list: pnpm observability:check"
   @echo "Prompt eval: just promptfoo-eval"
   @echo "Next: continue from current milestone state in docs/tasks.md"

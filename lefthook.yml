@@ -7,5 +7,5 @@ pre-commit:
 pre-push:
   parallel: false
   commands:
-    verify:
-      run: just verify
+    smoke:
+      run: pnpm smoke

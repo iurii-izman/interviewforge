@@ -1,3 +1,7 @@
+/**
+ * Playwright helpers for the automation lane (mock-backed Tauri via AUTOMATION_MODE).
+ * @see docs/verification-lanes.md
+ */
 import { expect, type Page } from "@playwright/test";
 
 export async function gotoApp(page: Page) {

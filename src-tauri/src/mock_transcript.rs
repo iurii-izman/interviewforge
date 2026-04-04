@@ -14,8 +14,19 @@ use crate::prompt_paths::PromptsRoot;
 use crate::stream_events::{CostStreamEvent, StatusStreamEvent, TranscriptStreamEvent};
 use crate::stream_hub::SharedStreamHub;
 
-/// `StatusStreamEvent` detail when the mock engine finishes or is cancelled (UI may reset local flags).
+/// `StatusStreamEvent` detail — legacy idle token (still accepted by the UI). New exits use
+/// [`MOCK_USER_STOPPED_DETAIL`] or [`MOCK_SCRIPT_ERROR_DETAIL`].
+#[allow(dead_code)]
 pub const MOCK_ENGINE_IDLE_DETAIL: &str = "mock_engine_idle";
+
+/// `StatusStreamEvent` detail when the built-in scripted mock run **completed normally** (finite scenario, not a crash).
+pub const MOCK_SCRIPT_FINISHED_DETAIL: &str = "mock_script_finished";
+
+/// Cooperative stop: user pressed stop, pause, or cancel was observed between utterances.
+pub const MOCK_USER_STOPPED_DETAIL: &str = "mock_user_stopped";
+
+/// DB open failure, IPC/DB error during scripted emit, or other non-cancel abort.
+pub const MOCK_SCRIPT_ERROR_DETAIL: &str = "mock_script_error";
 
 #[derive(Clone)]
 pub struct MockTranscriptState {
@@ -60,8 +71,17 @@ fn send_status(
     .map_err(|e| e.to_string())
 }
 
-fn send_idle(s: &tauri::ipc::Channel<StatusStreamEvent>) -> Result<(), String> {
-    send_status(s, "listening", Some(MOCK_ENGINE_IDLE_DETAIL))
+fn log_mock_line(message: impl AsRef<str>) {
+    eprintln!("[mock] {}", message.as_ref());
+}
+
+fn send_mock_exit(
+    s: &tauri::ipc::Channel<StatusStreamEvent>,
+    detail: &'static str,
+    log: impl AsRef<str>,
+) -> Result<(), String> {
+    log_mock_line(log.as_ref());
+    send_status(s, "listening", Some(detail))
 }
 
 struct RunningGuard {
@@ -89,6 +109,7 @@ fn sleep_or_cancel(cancel: &AtomicBool, ms: u64) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_partial_final(
     db: &Db,
     t: &tauri::ipc::Channel<TranscriptStreamEvent>,
@@ -186,8 +207,11 @@ fn run_mock_loop(
     let db = match Db::open_default_path() {
         Ok(d) => d,
         Err(e) => {
-            eprintln!("mock transcript: open_default_path: {e}");
-            let _ = send_idle(&s);
+            let _ = send_mock_exit(
+                &s,
+                MOCK_SCRIPT_ERROR_DETAIL,
+                &format!("exit=error reason=open_default_path err={e}"),
+            );
             return;
         }
     };
@@ -212,19 +236,22 @@ fn run_mock_loop(
     ) {
         Ok(true) => {}
         Ok(false) => {
-            let _ = send_idle(&s);
+            let _ = send_mock_exit(&s, MOCK_USER_STOPPED_DETAIL, "exit=user_stopped reason=cancel_during_utterance_1");
             return;
         }
         Err(e) => {
-            eprintln!("mock transcript: {e}");
-            let _ = send_idle(&s);
+            let _ = send_mock_exit(
+                &s,
+                MOCK_SCRIPT_ERROR_DETAIL,
+                &format!("exit=error reason=utterance_1 err={e}"),
+            );
             return;
         }
     }
 
     sleep_or_cancel(&cancel, 180);
     if cancel.load(Ordering::SeqCst) {
-        let _ = send_idle(&s);
+        let _ = send_mock_exit(&s, MOCK_USER_STOPPED_DETAIL, "exit=user_stopped reason=cancel_after_utterance_1");
         return;
     }
 
@@ -248,19 +275,22 @@ fn run_mock_loop(
     ) {
         Ok(true) => {}
         Ok(false) => {
-            let _ = send_idle(&s);
+            let _ = send_mock_exit(&s, MOCK_USER_STOPPED_DETAIL, "exit=user_stopped reason=cancel_during_utterance_2");
             return;
         }
         Err(e) => {
-            eprintln!("mock transcript: {e}");
-            let _ = send_idle(&s);
+            let _ = send_mock_exit(
+                &s,
+                MOCK_SCRIPT_ERROR_DETAIL,
+                &format!("exit=error reason=utterance_2 err={e}"),
+            );
             return;
         }
     }
 
     sleep_or_cancel(&cancel, 120);
     if cancel.load(Ordering::SeqCst) {
-        let _ = send_idle(&s);
+        let _ = send_mock_exit(&s, MOCK_USER_STOPPED_DETAIL, "exit=user_stopped reason=cancel_after_utterance_2");
         return;
     }
 
@@ -268,7 +298,7 @@ fn run_mock_loop(
     let _ = send_status(&s, "reconnecting", Some("mock STT reconnect"));
     sleep_or_cancel(&cancel, 400);
     if cancel.load(Ordering::SeqCst) {
-        let _ = send_idle(&s);
+        let _ = send_mock_exit(&s, MOCK_USER_STOPPED_DETAIL, "exit=user_stopped reason=cancel_during_reconnect_pause");
         return;
     }
     let _ = send_status(&s, "listening", Some("mock STT resumed"));
@@ -291,12 +321,15 @@ fn run_mock_loop(
     ) {
         Ok(true) => {}
         Ok(false) => {
-            let _ = send_idle(&s);
+            let _ = send_mock_exit(&s, MOCK_USER_STOPPED_DETAIL, "exit=user_stopped reason=cancel_during_utterance_3");
             return;
         }
         Err(e) => {
-            eprintln!("mock transcript: {e}");
-            let _ = send_idle(&s);
+            let _ = send_mock_exit(
+                &s,
+                MOCK_SCRIPT_ERROR_DETAIL,
+                &format!("exit=error reason=utterance_3 err={e}"),
+            );
             return;
         }
     }
@@ -316,7 +349,8 @@ fn run_mock_loop(
         });
     }
 
-    let _ = send_idle(&s);
+    log_mock_line("exit=finished reason=script_complete");
+    let _ = send_status(&s, "listening", Some(MOCK_SCRIPT_FINISHED_DETAIL));
 }
 
 /// Starts the mock engine if channels are registered and session exists. Spawns a background thread.

@@ -287,6 +287,7 @@ fn recent_final_texts(
 }
 
 /// After a **final** chunk is persisted, optionally insert `detected_question` and emit `QuestionDetected`.
+#[allow(clippy::too_many_arguments)]
 pub fn on_final_chunk<C: StageCClassifier + ?Sized>(
     db: &Db,
     tx: &Channel<TranscriptStreamEvent>,

@@ -1,20 +1,22 @@
-import type {
-  AiResponseReviewDto,
-  AppSettingsDto,
-  CheatsheetDto,
-  CostEventReviewDto,
-  CostStreamEvent,
-  CredentialSlot,
-  DetectedQuestionReviewDto,
-  DomainProfileDto,
-  HintStreamEvent,
-  ProfileDto,
-  ReviewBundleDto,
-  SessionDto,
-  StatusStreamEvent,
-  StoryCardDto,
-  TranscriptChunkReviewDto,
-  TranscriptStreamEvent,
+import {
+  MOCK_SCRIPT_FINISHED_DETAIL,
+  MOCK_USER_STOPPED_DETAIL,
+  type AiResponseReviewDto,
+  type AppSettingsDto,
+  type CheatsheetDto,
+  type CostEventReviewDto,
+  type CostStreamEvent,
+  type CredentialSlot,
+  type DetectedQuestionReviewDto,
+  type DomainProfileDto,
+  type HintStreamEvent,
+  type ProfileDto,
+  type ReviewBundleDto,
+  type SessionDto,
+  type StatusStreamEvent,
+  type StoryCardDto,
+  type TranscriptChunkReviewDto,
+  type TranscriptStreamEvent,
 } from "../contracts";
 
 type ChannelLike<T> = {
@@ -136,6 +138,7 @@ class MockBackend {
   private costChannel?: ChannelLike<CostStreamEvent>;
   private statusChannel?: ChannelLike<StatusStreamEvent>;
   private mockTimers: number[] = [];
+  private deepgramRunning = false;
 
   constructor() {
     this.seed();
@@ -469,7 +472,7 @@ class MockBackend {
       case "load_app_settings":
         return clone(this.settings);
       case "save_app_settings": {
-        const dto = clone(args as AppSettingsDto);
+        const dto = clone((args.dto ?? args) as AppSettingsDto);
         validateSettings(dto);
         this.settings = dto;
         return null;
@@ -485,28 +488,30 @@ class MockBackend {
       case "list_profiles":
         return clone(this.profiles);
       case "create_profile": {
+        const dto = args.dto ?? args;
         const id = this.nextId("profile");
         const createdAt = nowIso();
         this.profiles.push({
           id,
-          name: String(args.name ?? "Новый профиль"),
-          resumeSummary: String(args.resumeSummary ?? ""),
-          targetRole: String(args.targetRole ?? ""),
-          targetCompany: String(args.targetCompany ?? ""),
-          primaryLanguage: String(args.primaryLanguage ?? "ru"),
+          name: String(dto.name ?? "Новый профиль"),
+          resumeSummary: String(dto.resumeSummary ?? ""),
+          targetRole: String(dto.targetRole ?? ""),
+          targetCompany: String(dto.targetCompany ?? ""),
+          primaryLanguage: String(dto.primaryLanguage ?? "ru"),
           createdAt,
           updatedAt: createdAt,
         });
         return id;
       }
       case "update_profile": {
-        const id = String(args.id ?? "");
+        const dto = args.dto ?? args;
+        const id = String(dto.id ?? "");
         const profile = this.getProfile(id);
-        profile.name = String(args.name ?? profile.name);
-        profile.resumeSummary = String(args.resumeSummary ?? profile.resumeSummary);
-        profile.targetRole = String(args.targetRole ?? profile.targetRole);
-        profile.targetCompany = String(args.targetCompany ?? profile.targetCompany);
-        profile.primaryLanguage = String(args.primaryLanguage ?? profile.primaryLanguage);
+        profile.name = String(dto.name ?? profile.name);
+        profile.resumeSummary = String(dto.resumeSummary ?? profile.resumeSummary);
+        profile.targetRole = String(dto.targetRole ?? profile.targetRole);
+        profile.targetCompany = String(dto.targetCompany ?? profile.targetCompany);
+        profile.primaryLanguage = String(dto.primaryLanguage ?? profile.primaryLanguage);
         profile.updatedAt = nowIso();
         return null;
       }
@@ -521,33 +526,35 @@ class MockBackend {
       case "list_story_cards":
         return clone(this.storyCards.filter((item) => item.profileId === String(args.profileId ?? "")));
       case "create_story_card": {
+        const dto = args.dto ?? args;
         const id = this.nextId("story");
         this.storyCards.push({
           id,
-          profileId: String(args.profileId ?? ""),
-          title: String(args.title ?? "Story"),
-          situation: String(args.situation ?? ""),
-          task: String(args.task ?? ""),
-          action: String(args.action ?? ""),
-          result: String(args.result ?? ""),
-          tags: String(args.tags ?? ""),
-          importance: Number(args.importance ?? 0),
+          profileId: String(dto.profileId ?? ""),
+          title: String(dto.title ?? "Story"),
+          situation: String(dto.situation ?? ""),
+          task: String(dto.task ?? ""),
+          action: String(dto.action ?? ""),
+          result: String(dto.result ?? ""),
+          tags: String(dto.tags ?? ""),
+          importance: Number(dto.importance ?? 0),
           updatedAt: nowIso(),
         });
         return id;
       }
       case "update_story_card": {
-        const item = this.storyCards.find((row) => row.id === String(args.id ?? ""));
+        const dto = args.dto ?? args;
+        const item = this.storyCards.find((row) => row.id === String(dto.id ?? ""));
         if (!item) {
           err("NOT_FOUND", "Карточка не найдена.");
         }
-        item.title = String(args.title ?? item.title);
-        item.situation = String(args.situation ?? item.situation);
-        item.task = String(args.task ?? item.task);
-        item.action = String(args.action ?? item.action);
-        item.result = String(args.result ?? item.result);
-        item.tags = String(args.tags ?? item.tags);
-        item.importance = Number(args.importance ?? item.importance);
+        item.title = String(dto.title ?? item.title);
+        item.situation = String(dto.situation ?? item.situation);
+        item.task = String(dto.task ?? item.task);
+        item.action = String(dto.action ?? item.action);
+        item.result = String(dto.result ?? item.result);
+        item.tags = String(dto.tags ?? item.tags);
+        item.importance = Number(dto.importance ?? item.importance);
         item.updatedAt = nowIso();
         return null;
       }
@@ -557,23 +564,25 @@ class MockBackend {
       case "list_cheatsheets":
         return clone(this.cheatsheets.filter((item) => item.profileId === String(args.profileId ?? "")));
       case "create_cheatsheet": {
+        const dto = args.dto ?? args;
         const id = this.nextId("sheet");
         this.cheatsheets.push({
           id,
-          profileId: String(args.profileId ?? ""),
-          title: String(args.title ?? "Sheet"),
-          markdownPath: String(args.markdownPath ?? "notes.md"),
+          profileId: String(dto.profileId ?? ""),
+          title: String(dto.title ?? "Sheet"),
+          markdownPath: String(dto.markdownPath ?? "notes.md"),
           updatedAt: nowIso(),
         });
         return id;
       }
       case "update_cheatsheet": {
-        const item = this.cheatsheets.find((row) => row.id === String(args.id ?? ""));
+        const dto = args.dto ?? args;
+        const item = this.cheatsheets.find((row) => row.id === String(dto.id ?? ""));
         if (!item) {
           err("NOT_FOUND", "Шпаргалка не найдена.");
         }
-        item.title = String(args.title ?? item.title);
-        item.markdownPath = String(args.markdownPath ?? item.markdownPath);
+        item.title = String(dto.title ?? item.title);
+        item.markdownPath = String(dto.markdownPath ?? item.markdownPath);
         item.updatedAt = nowIso();
         return null;
       }
@@ -583,12 +592,13 @@ class MockBackend {
       case "list_domain_profiles":
         return clone(this.domains);
       case "create_domain_profile_custom": {
+        const dto = args.dto ?? args;
         const id = this.nextId("domain");
         this.domains.push({
           id,
-          name: String(args.name ?? "Custom"),
-          promptPath: String(args.promptPath ?? "custom.md"),
-          description: String(args.description ?? ""),
+          name: String(dto.name ?? "Custom"),
+          promptPath: String(dto.promptPath ?? "custom.md"),
+          description: String(dto.description ?? ""),
           isBuiltin: false,
         });
         return id;
@@ -600,11 +610,12 @@ class MockBackend {
         return before !== this.domains.length;
       }
       case "create_session_draft": {
+        const dto = args.dto ?? args;
         const id = this.nextId("session");
         this.sessions.unshift({
           id,
-          profileId: String(args.profileId ?? ""),
-          domainProfileId: String(args.domainProfileId ?? ""),
+          profileId: String(dto.profileId ?? ""),
+          domainProfileId: String(dto.domainProfileId ?? ""),
           status: "draft",
           retentionMode: "local",
           startedAt: nowIso(),
@@ -656,10 +667,10 @@ class MockBackend {
         return renderReviewMarkdown(bundle);
       }
       case "register_stream_channels":
-        this.transcriptChannel = args.transcript as ChannelLike<TranscriptStreamEvent>;
-        this.hintChannel = args.hint as ChannelLike<HintStreamEvent>;
-        this.costChannel = args.cost as ChannelLike<CostStreamEvent>;
-        this.statusChannel = args.status as ChannelLike<StatusStreamEvent>;
+        this.transcriptChannel = (args.dto?.transcript ?? args.transcript) as ChannelLike<TranscriptStreamEvent>;
+        this.hintChannel = (args.dto?.hint ?? args.hint) as ChannelLike<HintStreamEvent>;
+        this.costChannel = (args.dto?.cost ?? args.cost) as ChannelLike<CostStreamEvent>;
+        this.statusChannel = (args.dto?.status ?? args.status) as ChannelLike<StatusStreamEvent>;
         return null;
       case "clear_stream_channels":
         this.transcriptChannel = undefined;
@@ -719,32 +730,44 @@ class MockBackend {
           this.createDetectedQuestion(sessionId, "Расскажите о проекте миграции, который вы вели.");
           this.sendStatus("listening", "mock final", "mock", "mock-transcript");
         }, 150);
-        this.mockTimers.push(partialId, finalId);
+        const scriptDoneId = window.setTimeout(() => {
+          this.sendStatus("listening", MOCK_SCRIPT_FINISHED_DETAIL, "mock", "mock-transcript");
+        }, 4000);
+        this.mockTimers.push(partialId, finalId, scriptDoneId);
         return null;
       }
       case "mock_transcript_engine_stop":
         this.mockTimers.forEach((id) => window.clearTimeout(id));
         this.mockTimers = [];
-        this.sendStatus("idle", "mock_engine_idle", "mock", "mock-transcript");
+        this.sendStatus("listening", MOCK_USER_STOPPED_DETAIL, "mock", "mock-transcript");
         return null;
       case "deepgram_stt_start":
-        this.sendStatus("listening", "deepgram_session_idle", "deepgram", "nova-3");
+        if (this.deepgramRunning) {
+          err("ALREADY_RUNNING", "Deepgram STT уже запущен.");
+        }
+        this.deepgramRunning = true;
+        this.sendStatus("listening", "deepgram connected", "deepgram", "nova-3");
         return null;
       case "deepgram_stt_stop":
+        this.deepgramRunning = false;
         this.sendStatus("idle", "deepgram_session_idle", "deepgram", "nova-3");
         return null;
       case "deepgram_stt_push_pcm":
         return null;
       case "practice_register_typed_question": {
-        const sessionId = requireSessionId(String(args.sessionId ?? ""));
-        return this.createDetectedQuestion(sessionId, String(args.questionText ?? ""), "Practice");
+        const params = args.params ?? args;
+        const sessionId = requireSessionId(String(params.sessionId ?? ""));
+        return this.createDetectedQuestion(sessionId, String(params.questionText ?? ""), "Practice");
       }
       case "llm_run_hint":
+        {
+          const params = args.params ?? args;
         return this.emitHint(
-          requireSessionId(String(args.sessionId ?? "")),
-          String(args.detectedQuestionId ?? ""),
-          Boolean(args.deepThink),
+          requireSessionId(String(params.sessionId ?? "")),
+          String(params.detectedQuestionId ?? ""),
+          Boolean(params.deepThink),
         );
+        }
       default:
         err("UNSUPPORTED_COMMAND", `Mock automation backend does not support command: ${command}`);
     }

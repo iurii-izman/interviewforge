@@ -1,54 +1,46 @@
-# Sentry Integration Plan
+# Sentry
 
 ## Purpose
 
-Sentry is planned for runtime error monitoring in InterviewForge.
+Optional runtime error monitoring for InterviewForge (Rust shell and browser UI). Nothing here is required for local development.
 
-Primary uses:
+## What the code does today
 
-- frontend runtime error capture
-- Tauri/Rust runtime error capture
-- release and environment-aware debugging later
+| Layer | Code | When it activates |
+|-------|------|-------------------|
+| **Rust / Tauri** | `src-tauri/src/observability.rs` → `init_runtime()` from `src-tauri/src/lib.rs` | `SENTRY_DSN` is non-empty in the **process environment** when the native binary starts. |
+| **Browser** | `src/sentry.ts` → `initFrontendSentry()` from `src/index.tsx` | `VITE_SENTRY_DSN` is non-empty in **`import.meta.env`** — Vite injects this from `.env*` and/or the environment **at dev server start / production build** time. |
+| **LLM / Langfuse bridge** | `on_llm_transport_failure` and Langfuse send failures in `observability.rs` | Emits Sentry messages **only if** a Rust Sentry client was initialized (DSN present at startup). |
 
-## Current status
+If the relevant DSN is missing, the corresponding layer is a no-op. No secrets are read from SQLite.
 
-Rust/Tauri runtime initialization is active in `src-tauri/src/observability.rs` and called from app setup in `src-tauri/src/lib.rs`.
+## Environment variables (all optional)
 
-Frontend/browser initialization is now active in `src/sentry.ts` and called from `src/index.tsx`.
+**Runtime capture**
 
-- if `SENTRY_DSN` is present, the native runtime initializes Sentry on startup
-- if `VITE_SENTRY_DSN` is present, the frontend initializes `@sentry/browser` on startup
-- if `SENTRY_DSN` is absent, the app behaves normally with no monitoring side effects
-- if `VITE_SENTRY_DSN` is absent, the frontend behaves normally with no monitoring side effects
-- Langfuse transport failures are reported to Sentry as warnings when Sentry is active
+- `SENTRY_DSN` — Rust/Tauri SDK (native crashes, `capture_message` from observability helpers).
+- `VITE_SENTRY_DSN` — `@sentry/browser` (frontend). Must be visible to Vite when you run `pnpm dev` / `pnpm tauri dev` / `pnpm build` (typically `.env.local` or User env).
+
+**CLI / release tooling (not sufficient alone for runtime capture)**
+
+- `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` — used for Sentry CLI, source maps, or release automation later. Presence does **not** mean the app is sending events.
 
 Secrets must never be committed.
 
-## Required local variables
+## Verification (truthful split)
 
-- `SENTRY_DSN`
-- `VITE_SENTRY_DSN`
-- `SENTRY_ORG`
-- `SENTRY_PROJECT`
-- `SENTRY_AUTH_TOKEN` for later CLI/release automation
+1. **Configuration snapshot (non-blocking)**  
+   - `pnpm observability:report` — JSON; see `report_scope` and nested `*_environment` / `frontend_dsn_dotenv_files`.  
+   - `pnpm observability:check` (or `just observability-check`) — quick Process/User/Machine listing; does **not** parse `.env*`.
 
-## Integration timing
+2. **Manual proof (dashboard)**  
+   After a controlled error or real session, confirm events in the Sentry project. The report JSON alone does not prove delivery.
 
-Initial Rust-side activation is done now.
-
-Frontend capture is also enabled now as an optional, env-gated path.
-
-Release automation is still later-stage work.
-
-## Integration points
-
-- Tauri/Rust startup and runtime reporting
-- Langfuse transport warning capture when enabled
-- frontend app shell via `@sentry/browser`
-- release metadata later
+3. **What is not automated here**  
+   End-to-end proof of frontend capture without `VITE_SENTRY_DSN` set for your dev/build, alert tuning, and sampling — all out of scope for this repo doc.
 
 ## Rules
 
-- no DSN or tokens in repo
-- local development must not break if Sentry is disabled
-- avoid alert noise before the app has real end-to-end flows
+- No DSN or tokens in the repository.
+- Local development must work with zero Sentry variables.
+- Prefer low noise until real traffic patterns exist; see [`runtime-observability.md`](runtime-observability.md) for how this fits Promptfoo and CI.

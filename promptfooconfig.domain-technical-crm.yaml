@@ -1,0 +1,16 @@
+description: Check prompts/technical-crm.md content (deterministic)
+
+providers:
+  - id: echo
+    label: domain-md-echo
+
+prompts:
+  - file://prompts/technical-crm.md
+
+tests:
+  - description: technical-crm.md markers
+    assert:
+      - type: contains
+        value: CRM
+      - type: contains
+        value: интеграц

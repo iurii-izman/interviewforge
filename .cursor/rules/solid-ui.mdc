@@ -5,6 +5,8 @@ globs:
   - "src/**/*.tsx"
 alwaysApply: false
 ---
+See `docs/ai-rules-base.md` §5 (UI and live hints).
+
 Use Solid.js patterns that preserve reactivity.
 Optimize for streaming UI and small, stable state.
 Keep UI concise and information-dense.

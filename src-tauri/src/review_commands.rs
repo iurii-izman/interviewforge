@@ -30,25 +30,25 @@ fn build_review_bundle(db: &Db, session_id: &str) -> Result<ReviewBundleDto, UiE
 
     let session_row = db
         .session_get(sid)
-        .map_err(|e| map_db_err(e))?
+        .map_err(map_db_err)?
         .ok_or_else(map_not_found)?;
     let session = SessionDto::from(session_row.clone());
 
     let profile_name = db
         .profile_get(&session_row.profile_id)
-        .map_err(|e| map_db_err(e))?
+        .map_err(map_db_err)?
         .map(|p| p.name)
         .unwrap_or_else(|| "(профиль не найден)".to_string());
 
     let domain_name = db
         .domain_profile_get(&session_row.domain_profile_id)
-        .map_err(|e| map_db_err(e))?
+        .map_err(map_db_err)?
         .map(|d| d.name)
         .unwrap_or_else(|| "(домен не найден)".to_string());
 
     let mut transcript: Vec<TranscriptChunkReviewDto> = db
         .transcript_chunks_list_for_session(sid)
-        .map_err(|e| map_db_err(e))?
+        .map_err(map_db_err)?
         .into_iter()
         .map(Into::into)
         .collect();
@@ -61,14 +61,14 @@ fn build_review_bundle(db: &Db, session_id: &str) -> Result<ReviewBundleDto, UiE
 
     let mut questions_raw = db
         .detected_questions_list_for_session(sid)
-        .map_err(|e| map_db_err(e))?;
+        .map_err(map_db_err)?;
     questions_raw.sort_by(|a, b| a.created_at.cmp(&b.created_at));
 
     let mut questions = Vec::with_capacity(questions_raw.len());
     for q in questions_raw {
         let responses = db
             .ai_responses_list_for_detected_question(&q.id)
-            .map_err(|e| map_db_err(e))?
+            .map_err(map_db_err)?
             .into_iter()
             .map(AiResponseReviewDto::from)
             .collect();
@@ -86,14 +86,14 @@ fn build_review_bundle(db: &Db, session_id: &str) -> Result<ReviewBundleDto, UiE
 
     let cost_events: Vec<_> = db
         .cost_events_list_for_session(sid)
-        .map_err(|e| map_db_err(e))?
+        .map_err(map_db_err)?
         .into_iter()
         .map(Into::into)
         .collect();
 
     let cost_total_usd = db
         .cost_events_sum_usd_for_session(sid)
-        .map_err(|e| map_db_err(e))?;
+        .map_err(map_db_err)?;
 
     Ok(ReviewBundleDto {
         session,

@@ -64,9 +64,7 @@ fn hint_failure_user_message(e: &LlmHttpError) -> String {
         LlmHttpError::CircuitOpen => {
             "Сервис подсказок временно остановлен после серии ошибок; подождите ~1 мин.".into()
         }
-        LlmHttpError::InvalidCredentials(_) => {
-            "LiteLLM отклонил ключ или доступ (401/403).".into()
-        }
+        LlmHttpError::InvalidCredentials(_) => "LiteLLM отклонил ключ или доступ (401/403).".into(),
         LlmHttpError::RateLimited(_) => "Превышен лимит запросов LiteLLM (429).".into(),
         LlmHttpError::Timeout => "Тайм-аут ответа LiteLLM.".into(),
         LlmHttpError::EmptyContent => "Модель вернула пустой текст.".into(),
@@ -311,7 +309,7 @@ fn run_hint_core(
             };
             let _ = s.send(StatusStreamEvent::Phase {
                 phase: "listening".into(),
-                detail: Some(status_detail.into()),
+                detail: Some(status_detail),
                 provider: Some(PROVIDER_LITELLM.into()),
                 model: Some(model.clone()),
             });

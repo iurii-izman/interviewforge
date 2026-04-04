@@ -27,6 +27,9 @@ target/
 # OS
 Thumbs.db
 
+# Local diagnostics captures (DG-03)
+evidence/
+
 # Local secrets and exports
 exports/
 debug-dumps/

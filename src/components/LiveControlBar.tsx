@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import type { CostUiState, StatusUiState } from "../liveStreamApply";
+import { sttBadgeClass, type SttEnginePhase } from "../liveSttUi";
 
 function statusPresentation(phase: string): { dot: string; label: string } {
   const p = phase.toLowerCase();
@@ -40,6 +41,13 @@ export default function LiveControlBar(props: {
   sessionUi: LiveSessionUi;
   sttActive: boolean;
   lastSttLabel: string | null;
+  mockPhase: SttEnginePhase;
+  deepgramPhase: SttEnginePhase;
+  /** Short phase label from `phaseBadgeShort` (Mock / Deepgram lifecycle). */
+  mockPhaseLabel: string;
+  deepgramPhaseLabel: string;
+  /** Last explicit STT user/backend action line (mirrors Live panel). */
+  sttLastNote: string;
   canStartSession: boolean;
   canPauseSession: boolean;
   canResumeSession: boolean;
@@ -88,6 +96,23 @@ export default function LiveControlBar(props: {
       <p class="live-session-control-line" role="status">
         {sessionLine()}
       </p>
+      <div class="live-stt-footer-chips settings-muted" role="status" data-testid="live-stt-engine-footer">
+        <span class={sttBadgeClass(props.mockPhase)}>
+          <span class="live-stt-badge-pip" aria-hidden="true" />
+          <span>Mock · {props.mockPhaseLabel}</span>
+        </span>
+        <span class={sttBadgeClass(props.deepgramPhase)}>
+          <span class="live-stt-badge-pip" aria-hidden="true" />
+          <span>Deepgram · {props.deepgramPhaseLabel}</span>
+        </span>
+      </div>
+      <p
+        class={`live-stt-footer-note settings-muted${props.sessionBusy ? " live-stt-footer-note--busy" : ""}`}
+        data-testid="live-stt-footer-note"
+        role="status"
+      >
+        {props.sttLastNote}
+      </p>
       <div class="live-control-session">
         <button
           data-testid="live-start-session"
@@ -115,7 +140,13 @@ export default function LiveControlBar(props: {
           class="shell-btn-add"
           disabled={!props.canPauseSession}
           onClick={() => props.onPauseSession()}
-          title="Остановить mock/Deepgram, оставить сессию на паузе."
+          title={
+            !props.canPauseSession && !props.sttActive
+              ? "Сначала запустите mock или Deepgram STT."
+              : props.sessionBusy
+                ? "Дождитесь завершения операции STT."
+                : "Остановить mock/Deepgram, оставить сессию на паузе."
+          }
         >
           Пауза
         </button>

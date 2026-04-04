@@ -126,13 +126,14 @@ Implementation proceeds by milestone:
 
 ## Observability rollout
 
-- Promptfoo: active now for prompt and output-contract baseline checks
-- Langfuse: enable after Milestone 10 once the real LiteLLM path exists
-- Sentry: enable after runtime flows are stable enough to generate useful signals, target Milestone 12-16
+- Promptfoo: active for prompt and output-contract baseline checks (automation lane).
+- Langfuse: optional Rust-side fire-and-forget ingestion on LLM completion when `LANGFUSE_*` env vars are set; see `docs/langfuse.md`.
+- Sentry: optional Rust init when `SENTRY_DSN` is set; optional browser init when `VITE_SENTRY_DSN` is visible to Vite; CLI vars (`SENTRY_ORG`, etc.) do not enable capture alone — see `docs/sentry.md` and `docs/runtime-observability.md`.
 
 ## Benchmark and polish (Milestone 17)
 
-- **Smoke:** `docs/smoke-checks.md` — automated `pnpm smoke` (Vite build + `cargo check` + `cargo test`) and a manual critical-path table for Live / Practice / Review / Settings / Knowledge / hotkeys.
+- **Rust dependencies:** `docs/rust-dependency-security.md` — `cargo deny` policy in `src-tauri/deny.toml`; local `pnpm rust:deps`; CI runs deny + audit after Clippy.
+- **Smoke:** `docs/smoke-checks.md` — fast `pnpm smoke` (Vite build + `cargo check` + `cargo test`); CI-parity `pnpm verify` adds Promptfoo + **mock-backed** Playwright (`pnpm test:automation`); manual/runtime table + real stack: `docs/runtime-bringup.md` and `docs/verification-lanes.md`.
 - **Benchmarks:** `docs/benchmarks.md` — measurement policy, area table, results log template, links to Promptfoo and smoke.
 - **Copy/compliance:** UI aligns with `docs/copy-sheet.md` (no stealth positioning; assistant ≠ autonomous answers); spec numbers stay **target** until the benchmarks log has **measured** rows.
 - **Residual risks:** Listed briefly in `docs/smoke-checks.md` (API dependence, detector accuracy, WASAPI, observability optional, user legal responsibility).

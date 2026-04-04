@@ -172,6 +172,7 @@ fn format_story_card(card: &StoryCard) -> String {
     )
 }
 
+#[allow(clippy::explicit_counter_loop)]
 fn pack_story_cards(
     cards: &[StoryCard],
     scores: &[i32],
@@ -211,6 +212,7 @@ fn latest_ai_response(db: &Db, dq_id: &str) -> Result<Option<AiResponse>, DbErro
     Ok(rows.pop())
 }
 
+#[allow(clippy::explicit_counter_loop)]
 fn pack_qa_memory(
     db: &Db,
     session_id: &str,

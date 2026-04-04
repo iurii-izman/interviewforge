@@ -1,0 +1,25 @@
+# InterviewForge local LiteLLM proxy example.
+# Keep `model_name` aligned with the app settings / repo defaults.
+# If your upstream provider uses different deployment names, change only
+# `litellm_params.model` and keep `model_name` stable for the app.
+#
+# Routing (see docs/llm-routing.md):
+#   - claude-haiku-4-5-20251001 → app "hint" + "classifier" defaults (fast hint + Stage C).
+#   - claude-sonnet-4-6-20250514 → app "deep think" default only.
+
+model_list:
+  - model_name: claude-haiku-4-5-20251001
+    litellm_params:
+      model: anthropic/claude-haiku-4-5-20251001
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  - model_name: claude-sonnet-4-6-20250514
+    litellm_params:
+      model: anthropic/claude-sonnet-4-6
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+# Optional proxy auth for the application field "LiteLLM API key (если нужен)".
+# Uncomment if you want the local proxy to require a bearer token.
+#
+# litellm_settings:
+#   master_key: sk-local-proxy-key

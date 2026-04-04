@@ -68,7 +68,7 @@ export default function SettingsForm() {
     setBanner(null);
     setError(null);
     try {
-      await invoke("save_app_settings", dto());
+      await invoke("save_app_settings", { dto: dto() });
       const dg = deepgramDraft().trim();
       const lk = litellmKeyDraft().trim();
       if (dg.length > 0) {

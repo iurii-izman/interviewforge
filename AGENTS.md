@@ -1,49 +1,38 @@
 # InterviewForge Agent Rules
 
-## Mission
+**Canonical policy:** [`docs/ai-rules-base.md`](docs/ai-rules-base.md) — read it for full rules; this file is the **quick entrypoint**.
 
-Build InterviewForge as a Windows-first, local-first Tauri 2 desktop app for live interview support, practice and review.
+## Mission (summary)
 
-## Product boundaries
+Windows-first, local-first **Tauri 2** app: live interview support, practice, and review. **Not** stealth, **not** anti-proctoring, **not** autonomous answers. Conservative privacy wording.
 
-- This is not a stealth tool.
-- This is not an anti-proctoring tool.
-- This is not an autonomous answering tool.
-- Privacy claims must stay precise and conservative.
+## Where to look
 
-## Stack
+| Need | Doc / path |
+|------|------------|
+| Full agent + governance rules | [`docs/ai-rules-base.md`](docs/ai-rules-base.md) |
+| Cursor first-turn prompt | [`docs/cursor-start-prompt.md`](docs/cursor-start-prompt.md) |
+| MCP baseline, local auth, exclusions | [`docs/mcp-setup.md`](docs/mcp-setup.md) |
+| Editor rules by file type | [`.cursor/rules/`](.cursor/rules/) |
+| Product spec | [`docs/spec.md`](docs/spec.md) |
+| Milestones | [`docs/tasks.md`](docs/tasks.md) |
+| LLM routing (LiteLLM aliases / paths) | [`docs/llm-routing.md`](docs/llm-routing.md) |
+| Benchmarks + measured discipline | [`docs/benchmarks.md`](docs/benchmarks.md), `pnpm benchmark:evidence` after lane 3 |
+| Rust dependency / security governance | [`docs/rust-dependency-security.md`](docs/rust-dependency-security.md), `pnpm rust:deps` |
+| Draft / process vault (not canonical) | [`Interviewforge-obsidian/`](Interviewforge-obsidian/README.md), [`docs/obsidian-vault.md`](docs/obsidian-vault.md) |
 
-- Tauri 2
-- Rust backend
-- Solid.js + TypeScript frontend
-- SQLite
-- LiteLLM
-- Deepgram
+## Verification (short)
 
-## Architecture rules
+- **`pnpm smoke`** — compile + Rust unit tests (not real Tauri/runtime).  
+- **`pnpm test:automation`** (= `pnpm test:acceptance`) — mock-backed Playwright.  
+- **`pnpm verify`** — CI-parity: smoke + Promptfoo + automation.  
+- **Rust dependency policy:** [`docs/rust-dependency-security.md`](docs/rust-dependency-security.md); local: `pnpm rust:deps` (also in CI).  
+- **Real stack:** `pnpm tauri dev`, [`docs/runtime-bringup.md`](docs/runtime-bringup.md), [`docs/verification-lanes.md`](docs/verification-lanes.md).
 
-- Keep MVP structure flat.
-- Use file-based prompts.
-- Keep secrets out of SQLite, logs and exports.
-- Treat latency, RAM and accuracy numbers as targets until benchmarked.
-- Prefer deterministic, typed interfaces over generic string payloads.
+## Observability (optional)
 
-## Tauri rules
+Non-blocking Sentry / Langfuse: [`docs/runtime-observability.md`](docs/runtime-observability.md). Config: `pnpm observability:report`, `pnpm observability:check`.
 
-- Keep capabilities explicit and minimal.
-- Keep command access narrow.
-- Prefer Tauri channels over generic events for transcript and hint streaming.
-- Windows-specific functionality must be validated locally.
+## Delivery
 
-## Output rules
-
-- Keep live hints short.
-- Prefer structured bullets over prose.
-- Ground hints in user context when possible.
-- Never invent user achievements or metrics.
-
-## Delivery rules
-
-- One milestone at a time.
-- Build and test after each milestone.
-- Summarize assumptions and blockers after implementation.
+One milestone at a time; build and test after changes; note assumptions and blockers. No `CLAUDE.md` — use this file + `docs/ai-rules-base.md` to avoid duplicate drift.

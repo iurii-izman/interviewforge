@@ -6,6 +6,7 @@ import solid from "vite-plugin-solid";
 
 const host = process.env.TAURI_DEV_HOST;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+/** When "1", Playwright/automation uses mock @tauri-apps/api shims (src/testkit); no real Rust IPC. */
 const automationMode = process.env.AUTOMATION_MODE === "1";
 
 export default defineConfig(() => ({

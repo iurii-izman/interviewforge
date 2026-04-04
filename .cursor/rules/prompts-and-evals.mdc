@@ -6,6 +6,8 @@ globs:
   - "fixtures/**/*"
 alwaysApply: false
 ---
+See `docs/ai-rules-base.md` §6 (prompts) for canonical policy.
+
 Prompts are versioned artifacts.
 Keep live mode outputs short and structured.
 Prefer grounded user context over generic advice.

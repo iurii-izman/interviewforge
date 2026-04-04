@@ -290,8 +290,8 @@ Text: [current chunk]
 |------|-----------|
 | `classifier.md` | Question detection (Stage C) |
 | `hint.md` | Combined ANSWER + ADVICE (dual-layer в одном вызове) |
-| `review.md` | Post-session analysis |
-| `practice.md` | Practice mode interviewer |
+| `review.md` | Human-facing review / export notes (not injected into LLM today; export template is code) |
+| `practice.md` | Human-facing Practice mode notes (hints use domain + `hint.md`, same as Live) |
 | `behavioral.md` | Domain: HR/Behavioral |
 | `technical-crm.md` | Domain: Bitrix24/1C/CRM |
 | `coding.md` | Domain: Live coding |

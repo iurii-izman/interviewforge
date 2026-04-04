@@ -130,7 +130,7 @@ export default function KnowledgeShell() {
     setBanner(null);
     try {
       const dto = emptyNewProfile();
-      const id = await invoke<string>("create_profile", dto);
+      const id = await invoke<string>("create_profile", { dto });
       await refreshProfiles();
       setSelectedProfileId(id);
       await loadChildRows(id);
@@ -144,7 +144,7 @@ export default function KnowledgeShell() {
     setError(null);
     setBanner(null);
     try {
-      await invoke("update_profile", p);
+      await invoke("update_profile", { dto: p });
       await refreshProfiles();
       setBanner("Профиль сохранён.");
     } catch (e) {
@@ -194,7 +194,7 @@ export default function KnowledgeShell() {
         tags: "",
         importance: 0,
       };
-      const id = await invoke<string>("create_story_card", dto);
+      const id = await invoke<string>("create_story_card", { dto });
       await loadChildRows(pid);
       setStorySel(id);
       setBanner("Карточка добавлена.");
@@ -210,7 +210,7 @@ export default function KnowledgeShell() {
     }
     setError(null);
     try {
-      await invoke("update_story_card", s);
+      await invoke("update_story_card", { dto: s });
       await loadChildRows(pid);
       setBanner("Карточка сохранена.");
     } catch (e) {
@@ -246,7 +246,7 @@ export default function KnowledgeShell() {
         title: "Шпаргалка",
         markdownPath: "cheatsheets/notes.md",
       };
-      const id = await invoke<string>("create_cheatsheet", dto);
+      const id = await invoke<string>("create_cheatsheet", { dto });
       await loadChildRows(pid);
       setSheetSel(id);
       setBanner("Шпаргалка добавлена.");
@@ -262,7 +262,7 @@ export default function KnowledgeShell() {
     }
     setError(null);
     try {
-      await invoke("update_cheatsheet", s);
+      await invoke("update_cheatsheet", { dto: s });
       await loadChildRows(pid);
       setBanner("Шпаргалка сохранена.");
     } catch (e) {
@@ -294,7 +294,7 @@ export default function KnowledgeShell() {
         promptPath: customDomainPath(),
         description: customDomainDesc(),
       };
-      await invoke<string>("create_domain_profile_custom", dto);
+      await invoke<string>("create_domain_profile_custom", { dto });
       setCustomDomainName("");
       setCustomDomainPath("");
       setCustomDomainDesc("");
@@ -330,8 +330,10 @@ export default function KnowledgeShell() {
     setError(null);
     try {
       await invoke<string>("create_session_draft", {
-        profileId: pid,
-        domainProfileId: dom,
+        dto: {
+          profileId: pid,
+          domainProfileId: dom,
+        },
       });
       await loadChildRows(pid);
       setBanner("Черновик сессии создан (статус draft).");

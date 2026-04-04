@@ -4,6 +4,8 @@ globs:
   - "**/*"
 alwaysApply: true
 ---
+**Canonical rules:** `docs/ai-rules-base.md` — full governance; keep editor rules aligned with it.
+
 InterviewForge is a Windows-first, local-first Tauri 2 desktop app.
 
 Do not introduce stealth, anti-proctoring, invisible overlay, or anti-screen-share functionality or language.

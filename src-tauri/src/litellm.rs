@@ -212,6 +212,7 @@ fn build_http_client() -> Result<Client, LlmHttpError> {
         .map_err(|e| LlmHttpError::Transport(e.to_string()))
 }
 
+#[allow(clippy::result_large_err)]
 fn post_chat_completion_attempt(
     snapshot: &LlmRoutingSnapshot,
     model: &str,
@@ -440,7 +441,7 @@ fn find_bytes_ci(hay: &[u8], needle: &[u8]) -> Option<usize> {
     for i in 0..=hay.len() - needle.len() {
         let mut ok = true;
         for j in 0..needle.len() {
-            if hay[i + j].to_ascii_lowercase() != needle[j].to_ascii_lowercase() {
+            if !hay[i + j].eq_ignore_ascii_case(&needle[j]) {
                 ok = false;
                 break;
             }

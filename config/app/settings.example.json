@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "litellmBaseUrl": "http://127.0.0.1:4000",
+  "defaultHintModel": "claude-haiku-4-5-20251001",
+  "defaultClassifierModel": "claude-haiku-4-5-20251001",
+  "defaultDeepThinkModel": "claude-sonnet-4-6-20250514",
+  "primaryLanguage": "ru"
+}

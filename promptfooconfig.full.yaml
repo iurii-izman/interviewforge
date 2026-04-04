@@ -7,6 +7,11 @@ providers:
   - id: echo
     label: local-contract-expanded
 
+defaultTest:
+  options:
+    transformVars: |
+      return { output: vars.output };
+
 tests:
   - description: Hint contract baseline (RU behavioral)
     vars:
@@ -65,8 +70,3 @@ tests:
         value: "[TYPE]"
       - type: contains
         value: "first-person"
-
-defaultTest:
-  options:
-    transformVars: |
-      return { output: vars.output };

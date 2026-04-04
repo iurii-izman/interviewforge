@@ -2,7 +2,11 @@
 
 Pragmatic validation before manual QA or a release candidate. **Automated** steps run in CI or locally; **manual** steps require `pnpm tauri dev` on Windows with keys as needed.
 
-## Automated gate
+For the **truthful split** between compile checks, mock-backed Playwright, and real Tauri runtime proof, see [`verification-lanes.md`](verification-lanes.md).
+
+## Automated gates
+
+### Lane 1 — Fast gate (compile + Rust unit tests)
 
 From the repository root:
 
@@ -15,8 +19,37 @@ This runs, in order:
 1. `pnpm build` — production Vite bundle
 2. `cargo check` — Rust library/binary compile
 3. `cargo test` — unit tests in `src-tauri` (no network)
-4. deterministic acceptance subset: `pnpm test:acceptance`
-5. compact prompt contract gate: `pnpm promptfoo:eval`
+
+Same via Just: `just smoke`.
+
+**Does not prove:** real Tauri window/IPC, on-disk SQLite as used by the app, LiteLLM, Deepgram, or Credential Manager.
+
+### Lane 2 — CI-parity gate (smoke + Promptfoo + automation / mock-backed Playwright)
+
+Matches [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): Rustfmt, Clippy, **`cargo deny`** + **`cargo audit`** (see [`rust-dependency-security.md`](rust-dependency-security.md)), smoke, then Promptfoo compact eval, then Playwright against `tests/acceptance` with `AUTOMATION_MODE=1` (Vite + `src/testkit/` mocks, not the Rust backend).
+
+```bash
+pnpm verify
+```
+
+Same via Just: `just verify`. Ensures Chromium is installed for Playwright (`playwright install chromium`).
+
+Playwright entry points (equivalent):
+
+- `pnpm test:automation` — preferred name for this lane
+- `pnpm test:acceptance` — same command, kept for compatibility
+
+**Does not prove:** real `invoke`/channels to Rust, network calls to LiteLLM or Deepgram, or Windows audio capture. It proves UI + contract behavior against deterministic mocks.
+
+### Rust tests via nextest (optional)
+
+Same tests as `cargo test`, parallel runner (requires [cargo-nextest](https://nexte.st/) installed):
+
+```bash
+pnpm test:rust:nextest
+```
+
+### Expanded RC gate
 
 Expanded RC gate:
 
@@ -25,9 +58,17 @@ pnpm promptfoo:eval:full
 pnpm observability:report
 ```
 
-## Manual — critical paths
+Optional quick env listing (Process/User/Machine only): `pnpm observability:check`. The report JSON may also detect `VITE_SENTRY_DSN` in selected `.env*` files — see `docs/runtime-observability.md`.
 
-Check each path once per milestone or before a demo. Mark **N/A** if you skip (e.g. no Deepgram key).
+Prompt layer (non-placeholder + marker substrings): `pnpm prompt:check`. Full Promptfoo including domain markdown: `pnpm promptfoo:eval:full` — see `docs/promptfoo.md`.
+
+Rust dependency policy (local; same tools as CI after Clippy): `pnpm rust:deps` — runs `cargo audit` then `cargo deny`. Policy and interpretation: [`rust-dependency-security.md`](rust-dependency-security.md).
+
+## Manual — critical paths (runtime / real stack)
+
+These steps are **lane 3** (real runtime). They complement, not replace, `pnpm verify`. Check each path once per milestone or before a demo. Mark **N/A** if you skip (e.g. no Deepgram key).
+
+Structured bring-up and B02-style proof: [`runtime-bringup.md`](runtime-bringup.md).
 
 | # | Area | Steps | Expect |
 |---|------|--------|--------|
@@ -42,7 +83,7 @@ Check each path once per milestone or before a demo. Mark **N/A** if you skip (e
 | 9 | **Review** | Разбор → session → notes save → export `.md` | File downloads; markdown has privacy disclaimer |
 |10 | **Settings** | Save URL/models; save/clear API keys | Keys in Credential Manager only; banner OK |
 |11 | **Knowledge** | База знаний → profile / STAR / cheatsheet CRUD | No SQLite secrets in UI |
-|12 | **Hotkeys** | Ctrl+Shift+S / D / R / H | Match `docs/spec.md` § hotkeys when not typing |
+| 12 | **Hotkeys** | Ctrl+Shift+S / D / R / H | Match hotkeys in `docs/spec.md` when not typing |
 
 ## Compliance copy (quick scan)
 
@@ -58,4 +99,6 @@ These are accepted for MVP until measured or redesigned:
 3. **Question detector** precision/recall is heuristic + optional LLM stage; no guaranteed accuracy metric in-app.
 4. **WASAPI loopback** is Windows-specific and sensitive to device/driver quirks; validate on real hardware.
 5. **Langfuse / Sentry** are optional env-driven; misconfiguration should not block core flows but reduces observability.
-6. **Legal / policy** compliance is the user’s responsibility (recording, employer rules); the app states this in UI but does not enforce jurisdiction-specific rules.
+6. **Automation tests** exercise mock-backed Tauri; they are fast and deterministic but **do not** certify the real desktop runtime path (see [`verification-lanes.md`](verification-lanes.md)).
+7. **Rust dependency scans** (`cargo deny` / `cargo audit`) reduce supply-chain surprise but **do not** mean “no transitive risk”; see [`rust-dependency-security.md`](rust-dependency-security.md).
+8. **Legal / policy** compliance is the user’s responsibility (recording, employer rules); the app states this in UI but does not enforce jurisdiction-specific rules.

@@ -13,7 +13,7 @@ test("browser-safe hotkeys toggle UI flows in automation mode", async ({ page })
   await page.getByTestId("live-start-mock").click();
   await expect(page.getByText("Mock STT выполняется")).toBeVisible();
   await page.keyboard.press("Control+Shift+S");
-  await expect(page.getByText("Возобновить STT")).toBeVisible();
+  await expect(page.getByTestId("live-resume-session")).toBeVisible();
   await page.keyboard.press("Control+Shift+S");
   await expect(page.getByText("Mock STT выполняется")).toBeVisible();
   await page.keyboard.press("Escape");

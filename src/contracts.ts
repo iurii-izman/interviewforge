@@ -219,6 +219,15 @@ export type StatusStreamEvent = {
 /** Mirrors `mock_transcript::MOCK_ENGINE_IDLE_DETAIL` — mock engine finished or cancelled. */
 export const MOCK_ENGINE_IDLE_DETAIL = "mock_engine_idle";
 
+/** Mirrors `mock_transcript::MOCK_SCRIPT_FINISHED_DETAIL` — scripted mock run reached normal end. */
+export const MOCK_SCRIPT_FINISHED_DETAIL = "mock_script_finished";
+
+/** Mirrors `mock_transcript::MOCK_USER_STOPPED_DETAIL` — cooperative stop (user / pause / cancel). */
+export const MOCK_USER_STOPPED_DETAIL = "mock_user_stopped";
+
+/** Mirrors `mock_transcript::MOCK_SCRIPT_ERROR_DETAIL` — DB/IPC error during scripted run. */
+export const MOCK_SCRIPT_ERROR_DETAIL = "mock_script_error";
+
 /** Mirrors `deepgram_stt::DEEPGRAM_SESSION_IDLE_DETAIL` — Deepgram worker exited (stop, cancel, or reconnect exhausted). */
 export const DEEPGRAM_SESSION_IDLE_DETAIL = "deepgram_session_idle";
 

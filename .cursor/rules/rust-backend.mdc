@@ -4,6 +4,8 @@ globs:
   - "src-tauri/**/*.rs"
 alwaysApply: false
 ---
+See `docs/ai-rules-base.md` §§3–4 for architecture, Tauri, and security baseline.
+
 Use idiomatic Rust.
 Prefer Result<T, E> and typed errors.
 Do not use unwrap() or expect() in production paths.

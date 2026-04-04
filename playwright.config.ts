@@ -1,3 +1,7 @@
+/**
+ * Automation lane: tests run against Vite with AUTOMATION_MODE=1 (mock Tauri / mock backend).
+ * Not a substitute for `pnpm tauri dev` runtime proof — see docs/verification-lanes.md.
+ */
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({

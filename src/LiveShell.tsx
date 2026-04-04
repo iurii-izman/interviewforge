@@ -8,7 +8,14 @@ import type {
   StatusStreamEvent,
   TranscriptStreamEvent,
 } from "./contracts";
-import { DEEPGRAM_SESSION_IDLE_DETAIL, errorMessage, MOCK_ENGINE_IDLE_DETAIL } from "./contracts";
+import {
+  DEEPGRAM_SESSION_IDLE_DETAIL,
+  errorMessage,
+  MOCK_ENGINE_IDLE_DETAIL,
+  MOCK_SCRIPT_ERROR_DETAIL,
+  MOCK_SCRIPT_FINISHED_DETAIL,
+  MOCK_USER_STOPPED_DETAIL,
+} from "./contracts";
 import HintPanel from "./components/HintPanel";
 import LiveControlBar from "./components/LiveControlBar";
 import TranscriptPanel from "./components/TranscriptPanel";
@@ -33,11 +40,22 @@ import {
   saveLastSttEngine,
   type LastSttEngine,
 } from "./sessionControlsStorage";
+import {
+  computeDeepgramPhase,
+  computeMockPhase,
+  phaseBadgeShort,
+  sttBadgeClass,
+  type SttEnginePhase,
+  type SttPendingOp,
+} from "./liveSttUi";
 
 type SessionUi = "idle" | "live" | "paused";
 
 /** Hint orchestration: idle → running (LLM) → ready | failed */
 type HintUiPhase = "idle" | "running" | "ready" | "failed";
+
+/** Last mock run end from backend status (not invoke failure). */
+type MockRunExitTag = "user_stopped" | "error";
 
 export default function LiveShell() {
   const [error, setError] = createSignal<string | null>(null);
@@ -67,6 +85,17 @@ export default function LiveShell() {
   const [hintErrorDetail, setHintErrorDetail] = createSignal<string | null>(null);
   const [autoHintAfterQuestion, setAutoHintAfterQuestion] = createSignal(loadAutoHintPreference());
   const [lastSttEngine, setLastSttEngine] = createSignal<LastSttEngine | null>(loadLastSttEngine());
+  /** Start/stop IPC in flight for one engine (enables starting/stopping labels). */
+  const [sttPendingOp, setSttPendingOp] = createSignal<SttPendingOp>(null);
+  const [mockFailedDetail, setMockFailedDetail] = createSignal<string | null>(null);
+  /** True after scripted mock run ends normally (`mock_script_finished`), until next mock start or idle/stop. */
+  const [mockScriptFinished, setMockScriptFinished] = createSignal(false);
+  /** Set when mock thread exits with stop vs runtime error (cleared on success path / new start). */
+  const [mockRunExit, setMockRunExit] = createSignal<MockRunExitTag | null>(null);
+  const [deepgramFailedDetail, setDeepgramFailedDetail] = createSignal<string | null>(null);
+  const [sttLastNote, setSttLastNote] = createSignal(
+    "Каналы готовы. Можно запустить mock или Deepgram — состояние каждого движка показано внизу.",
+  );
 
   let chT: Channel<TranscriptStreamEvent> | undefined;
   let chH: Channel<HintStreamEvent> | undefined;
@@ -81,6 +110,66 @@ export default function LiveShell() {
     setLastDetectedQuestion(null);
     setHintUiPhase("idle");
     setHintErrorDetail(null);
+    setMockFailedDetail(null);
+    setMockScriptFinished(false);
+    setMockRunExit(null);
+    setDeepgramFailedDetail(null);
+  }
+
+  function sttEnginesActiveForHints() {
+    return mockRunning() || deepgramRunning();
+  }
+
+  function mockPhase(): SttEnginePhase {
+    return computeMockPhase(
+      mockRunning(),
+      busy(),
+      sttPendingOp(),
+      mockFailedDetail(),
+      mockScriptFinished(),
+    );
+  }
+
+  function deepgramPhase(): SttEnginePhase {
+    return computeDeepgramPhase(deepgramRunning(), busy(), sttPendingOp(), deepgramFailedDetail());
+  }
+
+  function mockStartTitle() {
+    if (!streamsReady()) {
+      return "Сначала дождитесь подключения каналов.";
+    }
+    if (!sessionId().trim()) {
+      return "Выберите сессию в списке.";
+    }
+    if (deepgramRunning()) {
+      return "Сначала остановите Deepgram STT.";
+    }
+    if (mockRunning()) {
+      return "Mock STT уже активен.";
+    }
+    if (busy()) {
+      return "Дождитесь завершения текущей операции.";
+    }
+    return "";
+  }
+
+  function deepgramStartTitle() {
+    if (!streamsReady()) {
+      return "Сначала дождитесь подключения каналов.";
+    }
+    if (!sessionId().trim()) {
+      return "Выберите сессию в списке.";
+    }
+    if (mockRunning()) {
+      return "Сначала остановите mock STT.";
+    }
+    if (deepgramRunning()) {
+      return "Deepgram STT уже активен.";
+    }
+    if (busy()) {
+      return "Дождитесь завершения текущей операции.";
+    }
+    return "";
   }
 
   async function loadSessionsForProfile(profileId: string) {
@@ -153,19 +242,59 @@ export default function LiveShell() {
     chS = new Channel<StatusStreamEvent>((msg) => {
       setStatus((prev) => applyStatusEvent(prev, msg));
       if (msg.kind === "phase") {
-        if (msg.detail === MOCK_ENGINE_IDLE_DETAIL) {
+        const mockProv = msg.provider === "mock_stt" || msg.provider === "mock";
+        if (mockProv && msg.detail === MOCK_SCRIPT_FINISHED_DETAIL) {
           setMockRunning(false);
+          setMockScriptFinished(true);
+          setMockRunExit(null);
+          setSttLastNote(
+            "Mock: сценарий завершён штатно (ожидаемый конец, не сбой). Можно запустить снова.",
+          );
+        }
+        if (mockProv && msg.detail === MOCK_USER_STOPPED_DETAIL) {
+          setMockRunning(false);
+          setMockScriptFinished(false);
+          setMockRunExit("user_stopped");
+          setSttLastNote("Mock: остановлен по запросу (пауза / «Остановить mock» / общий стоп) — не ошибка.");
+        }
+        if (mockProv && msg.detail === MOCK_SCRIPT_ERROR_DETAIL) {
+          setMockRunning(false);
+          setMockScriptFinished(false);
+          setMockRunExit("error");
+          setSttLastNote(
+            "Mock: сценарий прерван ошибкой (БД или канал). Подробности в stderr / строках `[mock]`.",
+          );
+        }
+        if (mockProv && msg.detail === MOCK_ENGINE_IDLE_DETAIL) {
+          setMockRunning(false);
+          setMockScriptFinished(false);
+          setMockRunExit("user_stopped");
+          setSttLastNote("Mock: остановлен (совместимый статус). Считается запросом пользователя, если вы не видели ошибку.");
         }
         if (msg.detail === DEEPGRAM_SESSION_IDLE_DETAIL) {
           setDeepgramRunning(false);
         }
+        if (msg.provider === "deepgram") {
+          if (msg.phase === "stt_error" || msg.phase === "invalid_credentials") {
+            setDeepgramFailedDetail(msg.detail ?? msg.phase);
+            setSttLastNote(
+              `Deepgram: ошибка (${msg.phase})${msg.detail ? ` — ${msg.detail}` : ""}`,
+            );
+          }
+          if (msg.detail === "deepgram connected") {
+            setDeepgramFailedDetail(null);
+            setSttLastNote("Deepgram подключён, идёт поток распознавания.");
+          }
+        }
       }
     });
     await invoke("register_stream_channels", {
-      transcript: chT,
-      hint: chH,
-      cost: chC,
-      status: chS,
+      dto: {
+        transcript: chT,
+        hint: chH,
+        cost: chC,
+        status: chS,
+      },
     });
     setStreamsReady(true);
   }
@@ -175,6 +304,7 @@ export default function LiveShell() {
     setBusy(true);
     try {
       await registerChannels();
+      setSttLastNote("Каналы IPC подключены. Выберите сессию и движок STT.");
     } catch (e) {
       setError(errorMessage(e));
       setStreamsReady(false);
@@ -206,6 +336,9 @@ export default function LiveShell() {
   async function stopAllSttEngines() {
     await stopMockEngine();
     await stopDeepgramStt();
+    setMockRunning(false);
+    setMockScriptFinished(false);
+    setDeepgramRunning(false);
   }
 
   async function emergencyStop() {
@@ -217,6 +350,8 @@ export default function LiveShell() {
       setStreamsReady(false);
       setMockRunning(false);
       setDeepgramRunning(false);
+      setSttPendingOp(null);
+      setSttLastNote("Аварийная остановка: STT сброшен, каналы пересозданы.");
       resetLiveBuffers();
       setSessionUi("idle");
       chT = undefined;
@@ -224,6 +359,7 @@ export default function LiveShell() {
       chC = undefined;
       chS = undefined;
       await registerChannels();
+      setSttLastNote("Каналы IPC переподключены после аварии.");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -239,7 +375,7 @@ export default function LiveShell() {
     if (!streamsReady() || sid !== expectedSessionId) {
       return;
     }
-    if (!mockRunning() && !deepgramRunning()) {
+    if (!sttEnginesActiveForHints()) {
       return;
     }
     if (hintBusy()) {
@@ -264,9 +400,11 @@ export default function LiveShell() {
     setError(null);
     try {
       await invoke("llm_run_hint", {
-        sessionId: sid,
-        detectedQuestionId: det.detectedQuestionId,
-        deepThink,
+        params: {
+          sessionId: sid,
+          detectedQuestionId: det.detectedQuestionId,
+          deepThink,
+        },
       });
     } catch (e) {
       setHintUiPhase("failed");
@@ -314,32 +452,49 @@ export default function LiveShell() {
       return;
     }
     setBusy(true);
+    setSttPendingOp({ engine: "deepgram", kind: "start" });
     setError(null);
+    setDeepgramFailedDetail(null);
+    setSttLastNote("Запуск Deepgram: команда отправлена, ждём подключения…");
     try {
       await invoke("deepgram_stt_start", {
         sessionId: sid,
         wasapiLoopback: useWasapiLoopback(),
       });
       setDeepgramRunning(true);
+      setMockScriptFinished(false);
+      setMockRunExit(null);
       setSessionUi("live");
       saveLastSttEngine("deepgram");
       setLastSttEngine("deepgram");
+      setSttLastNote("Deepgram: команда старта принята, идёт подключение WebSocket…");
     } catch (e) {
-      setError(errorMessage(e));
+      const m = errorMessage(e);
+      setError(m);
       setDeepgramRunning(false);
+      setDeepgramFailedDetail(m);
+      setSttLastNote(`Deepgram: не удалось запустить — ${m}`);
     } finally {
+      setSttPendingOp(null);
       setBusy(false);
     }
   }
 
   async function stopDeepgramTranscript() {
     setBusy(true);
+    setSttPendingOp({ engine: "deepgram", kind: "stop" });
     setError(null);
+    setSttLastNote("Остановка Deepgram…");
     try {
       await stopDeepgramStt();
+      setDeepgramRunning(false);
+      setDeepgramFailedDetail(null);
+      setSttLastNote("Deepgram остановлен.");
     } catch (e) {
       setError(errorMessage(e));
+      setSttLastNote(`Остановка Deepgram: ошибка — ${errorMessage(e)}`);
     } finally {
+      setSttPendingOp(null);
       setBusy(false);
     }
   }
@@ -350,29 +505,49 @@ export default function LiveShell() {
       return;
     }
     setBusy(true);
+    setSttPendingOp({ engine: "mock", kind: "start" });
     setError(null);
+    setMockFailedDetail(null);
+    setMockScriptFinished(false);
+    setMockRunExit(null);
+    setSttLastNote("Запуск короткого сценария mock STT…");
     try {
       await invoke("mock_transcript_engine_start", { sessionId: sid });
       setMockRunning(true);
       setSessionUi("live");
       saveLastSttEngine("mock");
       setLastSttEngine("mock");
+      setSttLastNote(
+        "Сценарий mock STT идёт: несколько реплик и паузы, затем штатное завершение (не бесконечный поток).",
+      );
     } catch (e) {
-      setError(errorMessage(e));
+      const m = errorMessage(e);
+      setError(m);
       setMockRunning(false);
+      setMockFailedDetail(m);
+      setSttLastNote(`Mock STT: не удалось запустить — ${m}`);
     } finally {
+      setSttPendingOp(null);
       setBusy(false);
     }
   }
 
   async function stopMockTranscript() {
     setBusy(true);
+    setSttPendingOp({ engine: "mock", kind: "stop" });
     setError(null);
+    setSttLastNote("Остановка mock STT…");
     try {
       await stopMockEngine();
+      setMockRunning(false);
+      setMockScriptFinished(false);
+      setMockFailedDetail(null);
+      setSttLastNote("Отправлен запрос остановки mock…");
     } catch (e) {
       setError(errorMessage(e));
+      setSttLastNote(`Остановка mock STT: ошибка — ${errorMessage(e)}`);
     } finally {
+      setSttPendingOp(null);
       setBusy(false);
     }
   }
@@ -389,8 +564,10 @@ export default function LiveShell() {
     if (!mockRunning() && !deepgramRunning()) {
       return;
     }
+    setSttLastNote("Пауза: останавливаем STT…");
     await stopAllSttEngines();
     setSessionUi("paused");
+    setSttLastNote("Пауза: STT остановлен. Нажмите «Возобновить STT» или выберите движок снова.");
   }
 
   async function resumeSttFromPause() {
@@ -410,8 +587,10 @@ export default function LiveShell() {
       return;
     }
     if (mockRunning() || deepgramRunning()) {
+      setSttLastNote("Пауза (горячая клавиша): останавливаем STT…");
       await stopAllSttEngines();
       setSessionUi("paused");
+      setSttLastNote("Пауза: STT остановлен. Нажмите «Возобновить STT» или выберите движок снова.");
       return;
     }
     if (sessionUi() === "paused") {
@@ -440,10 +619,12 @@ export default function LiveShell() {
   }
 
   async function onEndSession() {
+    setSttLastNote("Завершение сессии: остановка STT…");
     await stopAllSttEngines();
     setSessionUi("idle");
     resetLiveBuffers();
     setError(null);
+    setSttLastNote("Сессия завершена, буферы сброшены.");
   }
 
   function llmHintShortcutAllowed() {
@@ -626,28 +807,91 @@ export default function LiveShell() {
           <Show when={sessions().length === 0}>
             <p class="settings-muted">У этого профиля нет сессий — создайте черновик в базе знаний.</p>
           </Show>
-          <h4 class="live-stt-subtitle">Mock STT</h4>
+          <div class="live-stt-engine-strip" data-testid="live-stt-engine-strip" role="group" aria-label="Состояние движков STT">
+            <span class={sttBadgeClass(mockPhase())} data-testid="live-stt-badge-mock">
+              <span class="live-stt-badge-pip" aria-hidden="true" />
+              <span>Mock · {phaseBadgeShort(mockPhase())}</span>
+            </span>
+            <span class={sttBadgeClass(deepgramPhase())} data-testid="live-stt-badge-deepgram">
+              <span class="live-stt-badge-pip" aria-hidden="true" />
+              <span>Deepgram · {phaseBadgeShort(deepgramPhase())}</span>
+            </span>
+          </div>
+          <p class="live-stt-legend settings-muted">
+            Точка: серый — выкл · жёлтая — запуск/стоп · зелёная — слушает · голубой — сценарий завершён · красная — ошибка
+          </p>
+          <p
+            class={`live-stt-last-note settings-muted${busy() ? " live-stt-last-note--busy" : ""}`}
+            data-testid="live-stt-last-note"
+            role="status"
+          >
+            {sttLastNote()}
+          </p>
+          <div class="live-stt-section-head">
+            <span class={`live-stt-section-pip live-stt-section-pip--${mockPhase()}`} aria-hidden="true" />
+            <h4 class="live-stt-subtitle live-stt-subtitle--inline">Mock STT</h4>
+          </div>
+          <p class="live-mock-finite-note settings-muted">
+            Встроенный <strong>короткий сценарий</strong> (не live-поток): после последней реплики движок сам останавливается — это ожидаемо.
+          </p>
           <div class="live-mock-actions">
             <button
               data-testid="live-start-mock"
               type="button"
               class="btn-primary"
               disabled={!canStartMockNow()}
+              title={mockStartTitle()}
+              aria-busy={
+                busy() && sttPendingOp()?.engine === "mock" && sttPendingOp()?.kind === "start"
+              }
               onClick={() => void startMockTranscript()}
             >
-              Запустить mock STT
+              {mockPhase() === "starting" && sttPendingOp()?.engine === "mock"
+                ? "Запуск mock…"
+                : "Запустить mock STT"}
             </button>
             <button
               data-testid="live-stop-mock"
               type="button"
               class="shell-btn-add"
               disabled={!showStopMock() || busy()}
+              title={
+                !showStopMock()
+                  ? "Mock STT сейчас не активен."
+                  : busy()
+                    ? "Дождитесь завершения операции."
+                    : "Остановить демо-транскрипт"
+              }
+              aria-busy={
+                busy() && sttPendingOp()?.engine === "mock" && sttPendingOp()?.kind === "stop"
+              }
               onClick={() => void stopMockTranscript()}
             >
-              Остановить mock
+              {busy() && sttPendingOp()?.engine === "mock" && sttPendingOp()?.kind === "stop"
+                ? "Остановка mock…"
+                : "Остановить mock"}
             </button>
           </div>
-          <h4 class="live-stt-subtitle">Deepgram</h4>
+          <Show when={mockRunExit() === "user_stopped"}>
+            <p class="live-mock-diagnostics settings-muted" data-testid="live-mock-exit-user" role="status">
+              <span class="live-mock-diagnostics-k">Mock остановлен:</span> запрос пользователя (пауза, «Остановить mock»,
+              аварийный стоп). Не ошибка сценария.
+            </p>
+          </Show>
+          <Show when={mockRunExit() === "error"}>
+            <p
+              class="live-mock-diagnostics live-mock-diagnostics--err settings-muted"
+              data-testid="live-mock-exit-error"
+              role="alert"
+            >
+              <span class="live-mock-diagnostics-k">Mock прерван:</span> ошибка при выполнении сценария (БД/IPC). См. stderr
+              или логи с префиксом <code>[mock]</code>.
+            </p>
+          </Show>
+          <div class="live-stt-section-head">
+            <span class={`live-stt-section-pip live-stt-section-pip--${deepgramPhase()}`} aria-hidden="true" />
+            <h4 class="live-stt-subtitle live-stt-subtitle--inline">Deepgram</h4>
+          </div>
           <p class="settings-muted">
             Нужен ключ в настройках. На Windows можно включить захват системного микса (WASAPI loopback) — тот же поток PCM,
             что и у команды <code>deepgram_stt_push_pcm</code>. Иначе аудио только вручную через push. Без аудио сессия может
@@ -668,36 +912,91 @@ export default function LiveShell() {
               type="button"
               class="btn-primary"
               disabled={!canStartDeepgramNow()}
+              title={deepgramStartTitle()}
+              aria-busy={
+                busy() &&
+                sttPendingOp()?.engine === "deepgram" &&
+                sttPendingOp()?.kind === "start"
+              }
               onClick={() => void startDeepgramStt()}
             >
-              Запустить Deepgram STT
+              {deepgramPhase() === "starting" && sttPendingOp()?.engine === "deepgram"
+                ? "Запуск Deepgram…"
+                : "Запустить Deepgram STT"}
             </button>
             <button
               data-testid="live-stop-deepgram"
               type="button"
               class="shell-btn-add"
               disabled={!showStopDeepgram() || busy()}
+              title={
+                !showStopDeepgram()
+                  ? "Deepgram STT сейчас не активен."
+                  : busy()
+                    ? "Дождитесь завершения операции."
+                    : "Остановить поток Deepgram"
+              }
+              aria-busy={
+                busy() &&
+                sttPendingOp()?.engine === "deepgram" &&
+                sttPendingOp()?.kind === "stop"
+              }
               onClick={() => void stopDeepgramTranscript()}
             >
-              Остановить Deepgram
+              {busy() && sttPendingOp()?.engine === "deepgram" && sttPendingOp()?.kind === "stop"
+                ? "Остановка Deepgram…"
+                : "Остановить Deepgram"}
             </button>
           </div>
-          <Show when={mockRunning()}>
-            <p class="settings-muted" role="status">
+          <Show when={mockPhase() === "active"}>
+            <p class="live-stt-hint live-stt-hint--on settings-muted" role="status" data-testid="live-mock-active-hint">
               Mock STT выполняется… (между репликами можно нажать «Остановить mock» или Esc для аварийной остановки).
             </p>
           </Show>
-          <Show when={deepgramRunning()}>
-            <p class="settings-muted" role="status">
+          <Show when={mockPhase() === "completed"}>
+            <div class="live-mock-repeat-block" data-testid="live-mock-repeat-block">
+              <p class="live-stt-hint live-stt-hint--completed settings-muted" role="status" data-testid="live-mock-completed-hint">
+                Сценарий завершён штатно (не сбой). Тот же детерминированный набор реплик — для локальных прогонов и тестов.
+              </p>
+              <div class="live-mock-repeat-actions">
+                <button
+                  data-testid="live-rerun-mock"
+                  type="button"
+                  class="btn-primary"
+                  disabled={!canStartMockNow()}
+                  title={mockStartTitle()}
+                  onClick={() => void startMockTranscript()}
+                >
+                  Запустить mock снова
+                </button>
+                <span class="live-mock-repeat-alt settings-muted">
+                  То же действие: «Запустить mock STT» выше — один и тот же сценарий.
+                </span>
+              </div>
+            </div>
+          </Show>
+          <Show when={mockPhase() === "failed" && mockFailedDetail()}>
+            <p class="live-stt-hint live-stt-hint--err live-stt-engine-err settings-muted" role="alert" data-testid="live-mock-failed-hint">
+              Mock STT: ошибка запуска — {mockFailedDetail()}
+            </p>
+          </Show>
+          <Show when={deepgramPhase() === "active"}>
+            <p class="live-stt-hint live-stt-hint--on settings-muted" role="status" data-testid="live-deepgram-active-hint">
               Deepgram STT активен… статусы reconnect и ошибок приходят в панель снизу; по завершении воркера индикатор
               сбросится.
+            </p>
+          </Show>
+          <Show when={deepgramPhase() === "failed" && deepgramFailedDetail()}>
+            <p class="live-stt-hint live-stt-hint--err live-stt-engine-err settings-muted" role="alert" data-testid="live-deepgram-failed-hint">
+              Deepgram: сбой — {deepgramFailedDetail()}
             </p>
           </Show>
         </Show>
       </section>
 
       <Show when={busy() && !streamsReady()}>
-        <p class="settings-muted" role="status">
+        <p class="live-stt-streams-wait settings-muted" role="status">
+          <span class="live-stt-streams-wait-pip" aria-hidden="true" />
           Подключение каналов…
         </p>
       </Show>
@@ -742,6 +1041,11 @@ export default function LiveShell() {
         sessionUi={sessionUi()}
         sttActive={sttActive()}
         lastSttLabel={lastSttLabel()}
+        mockPhase={mockPhase()}
+        deepgramPhase={deepgramPhase()}
+        mockPhaseLabel={phaseBadgeShort(mockPhase())}
+        deepgramPhaseLabel={phaseBadgeShort(deepgramPhase())}
+        sttLastNote={sttLastNote()}
         canStartSession={canStartSessionUi()}
         canPauseSession={canPauseSession()}
         canResumeSession={canResumeSession()}
