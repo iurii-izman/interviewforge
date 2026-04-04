@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "smoke": "pnpm run build && cargo check --manifest-path src-tauri/Cargo.toml && cargo test --manifest-path src-tauri/Cargo.toml",
     "tauri": "tauri",
     "promptfoo:whoami": "promptfoo auth whoami",
     "promptfoo:eval": "promptfoo eval -c promptfooconfig.yaml"

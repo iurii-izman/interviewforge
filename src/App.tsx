@@ -1,15 +1,54 @@
-import { createSignal, Show } from "solid-js";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import KnowledgeShell from "./KnowledgeShell";
 import LiveShell from "./LiveShell";
 import PracticeShell from "./PracticeShell";
 import ReviewShell from "./ReviewShell";
 import SettingsForm from "./SettingsForm";
+import {
+  keyboardEventTargetIsEditable,
+  loadAlwaysOnTop,
+  saveAlwaysOnTop,
+} from "./sessionControlsStorage";
 import "./styles/globals.css";
 
 type AppMode = "live" | "knowledge" | "practice" | "review" | "settings";
 
 export default function App() {
   const [mode, setMode] = createSignal<AppMode>("live");
+  const [alwaysOnTop, setAlwaysOnTop] = createSignal(loadAlwaysOnTop());
+
+  async function applyAlwaysOnTop(next: boolean) {
+    setAlwaysOnTop(next);
+    saveAlwaysOnTop(next);
+    try {
+      await getCurrentWindow().setAlwaysOnTop(next);
+    } catch {
+      /* offline / web-only preview */
+    }
+  }
+
+  onMount(() => {
+    void applyAlwaysOnTop(loadAlwaysOnTop());
+
+    const onKey = (ev: KeyboardEvent) => {
+      if (!ev.ctrlKey || !ev.shiftKey || ev.repeat) {
+        return;
+      }
+      const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+      if (k !== "h") {
+        return;
+      }
+      if (keyboardEventTargetIsEditable(ev)) {
+        return;
+      }
+      ev.preventDefault();
+      const next = !loadAlwaysOnTop();
+      void applyAlwaysOnTop(next);
+    };
+    window.addEventListener("keydown", onKey);
+    onCleanup(() => window.removeEventListener("keydown", onKey));
+  });
 
   return (
     <div class="app-frame">
@@ -45,9 +84,20 @@ export default function App() {
             onClick={() => setMode("settings")}
           />
         </nav>
+        <label class="app-rail-always">
+          <input
+            type="checkbox"
+            checked={alwaysOnTop()}
+            onChange={(ev) => void applyAlwaysOnTop(ev.currentTarget.checked)}
+          />
+          <span>Поверх остальных окон</span>
+        </label>
+        <p class="app-rail-hotkeys">
+          Ctrl+Shift+H — поверх окон (когда курсор не в поле ввода).
+        </p>
         <p class="app-rail-privacy">
-          Данные профиля и сессий — на диске. Для STT/LLM текст и аудио обрабатываются у выбранных провайдеров; ключи — в
-          хранилище ОС, не в SQLite.
+          Данные профиля и сессий — на диске. Для STT/LLM текст и аудио обрабатываются у выбранных вами провайдеров; ключи — в
+          хранилище ОС, не в SQLite. Соблюдайте правила платформы и законы о записи и использовании подсказок.
         </p>
       </aside>
 
@@ -77,6 +127,7 @@ function RailBtn(props: { label: string; active: boolean; onClick: () => void })
     <button
       type="button"
       class={`app-rail-btn ${props.active ? "is-active" : ""}`}
+      aria-current={props.active ? "page" : undefined}
       onClick={props.onClick}
     >
       {props.label}

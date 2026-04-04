@@ -22,4 +22,7 @@ commands.allow = [
   "delete_domain_profile_custom",
   "create_session_draft",
   "list_sessions_for_profile",
+  "update_session_notes",
+  "review_bundle_for_session",
+  "review_export_markdown",
 ]

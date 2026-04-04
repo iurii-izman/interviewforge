@@ -7,11 +7,15 @@ mod deepgram_stt;
 mod ipc_data;
 mod litellm;
 mod llm_commands;
+mod llm_reliability;
 mod mock_transcript;
 mod observability;
+mod practice_commands;
 mod prompt_commands;
 mod prompt_paths;
 mod question_detector;
+mod review_commands;
+mod review_markdown;
 mod settings;
 mod stream_commands;
 mod stream_events;
@@ -76,6 +80,9 @@ pub fn run() {
             data_commands::delete_domain_profile_custom,
             data_commands::create_session_draft,
             data_commands::list_sessions_for_profile,
+            data_commands::update_session_notes,
+            review_commands::review_bundle_for_session,
+            review_commands::review_export_markdown,
             stream_commands::register_stream_channels,
             stream_commands::clear_stream_channels,
             stream_commands::stream_emit_demo_fixture,
@@ -87,6 +94,7 @@ pub fn run() {
             deepgram_stt::deepgram_stt_stop,
             deepgram_stt::deepgram_stt_push_pcm,
             llm_commands::llm_run_hint,
+            practice_commands::practice_register_typed_question,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

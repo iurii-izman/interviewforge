@@ -116,7 +116,8 @@ export default function SettingsForm() {
       <h2 class="settings-heading">Настройки</h2>
       <p class="settings-privacy">
         Несекретные параметры — в файле профиля приложения. Ключи API хранятся в
-        хранилище учётных данных Windows, не в SQLite и не в логах.
+        хранилище учётных данных Windows, не в SQLite и не в логах. Подсказки помогают структурировать мысли; формулировать
+        ответ по-прежнему нужно вам.
       </p>
 
       <Show when={loading()}>

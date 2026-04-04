@@ -13,14 +13,14 @@ use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 use tokio::time::{interval, sleep};
-use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::connect_async;
+use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 
 use crate::credentials::{self, CredentialSlot};
 use crate::db::{Db, NewTranscriptChunk, SessionStatus};
-use crate::settings;
 use crate::prompt_paths::PromptsRoot;
+use crate::settings;
 use crate::stream_events::{CostStreamEvent, StatusStreamEvent, TranscriptStreamEvent};
 use crate::stream_hub::SharedStreamHub;
 
@@ -196,7 +196,6 @@ async fn handle_server_text(
     session_id: &str,
     t: &tauri::ipc::Channel<TranscriptStreamEvent>,
     c: Option<&tauri::ipc::Channel<CostStreamEvent>>,
-    s: &tauri::ipc::Channel<StatusStreamEvent>,
     active_chunk: &mut Option<String>,
     prompts_dir: &PathBuf,
 ) -> Result<(), String> {
@@ -204,12 +203,6 @@ async fn handle_server_text(
 
     if let Some(err) = v.get("err_msg").and_then(|x| x.as_str()) {
         let code = v.get("err_code").and_then(|x| x.as_str()).unwrap_or("?");
-        send_status(
-            s,
-            "invalid_credentials",
-            Some(&format!("Deepgram: {code} {err}")),
-            Some("nova-3"),
-        )?;
         return Err(format!("Deepgram error: {code} {err}"));
     }
 
@@ -236,7 +229,16 @@ async fn handle_server_text(
             end_sec,
         })
         .map_err(|e| e.to_string())?;
-        persist_chunk(&id, session_id, speaker, &transcript, start_sec, end_sec, true).await?;
+        persist_chunk(
+            &id,
+            session_id,
+            speaker,
+            &transcript,
+            start_sec,
+            end_sec,
+            true,
+        )
+        .await?;
     } else {
         let id = active_chunk
             .take()
@@ -268,25 +270,23 @@ async fn handle_server_text(
             let tc = t.clone();
             let cc = c.cloned();
             let pd = prompts_dir.clone();
-            let _ = tokio::task::spawn_blocking(move || {
-                match Db::open_path(db_path) {
-                    Ok(db) => {
-                        let stage_c = crate::litellm::LitellmStageC { prompts_dir: pd };
-                        if let Err(e) = crate::question_detector::on_final_chunk(
-                            &db,
-                            &tc,
-                            cc.as_ref(),
-                            &sid,
-                            &cid,
-                            &txt,
-                            speaker,
-                            &stage_c,
-                        ) {
-                            eprintln!("deepgram question detector: {e}");
-                        }
+            let _ = tokio::task::spawn_blocking(move || match Db::open_path(db_path) {
+                Ok(db) => {
+                    let stage_c = crate::litellm::LitellmStageC { prompts_dir: pd };
+                    if let Err(e) = crate::question_detector::on_final_chunk(
+                        &db,
+                        &tc,
+                        cc.as_ref(),
+                        &sid,
+                        &cid,
+                        &txt,
+                        speaker,
+                        &stage_c,
+                    ) {
+                        eprintln!("deepgram question detector: {e}");
                     }
-                    Err(e) => eprintln!("deepgram question detector db: {e}"),
                 }
+                Err(e) => eprintln!("deepgram question detector db: {e}"),
             })
             .await;
         }
@@ -311,12 +311,7 @@ async fn run_one_connection(
         .await
         .map_err(|e| format!("WebSocket: {e}"))?;
 
-    send_status(
-        &s,
-        "listening",
-        Some("deepgram connected"),
-        Some("nova-3"),
-    )?;
+    send_status(&s, "listening", Some("deepgram connected"), Some("nova-3"))?;
 
     let mut active_chunk: Option<String> = None;
     let mut keepalive = interval(Duration::from_secs(KEEPALIVE_SECS));
@@ -343,9 +338,14 @@ async fn run_one_connection(
                 match msg {
                     Some(Ok(Message::Text(txt))) => {
                         if let Err(e) =
-                            handle_server_text(&txt, session_id, &t, c.as_ref(), &s, &mut active_chunk, &prompts_dir).await
+                            handle_server_text(&txt, session_id, &t, c.as_ref(), &mut active_chunk, &prompts_dir).await
                         {
-                            let _ = send_status(&s, "invalid_credentials", Some(&e), Some("nova-3"));
+                            let phase = if e.starts_with("Deepgram error:") {
+                                "invalid_credentials"
+                            } else {
+                                "stt_error"
+                            };
+                            let _ = send_status(&s, phase, Some(&e), Some("nova-3"));
                             return Err(e);
                         }
                     }
@@ -396,6 +396,12 @@ fn run_deepgram_worker(
     let _guard = Guard {
         running: running.clone(),
     };
+
+    fn is_deepgram_non_retryable(err: &str) -> bool {
+        err.starts_with("Deepgram error:")
+            || err.contains("401")
+            || err.contains("403")
+    }
 
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -452,7 +458,10 @@ fn run_deepgram_worker(
                 }
                 Err(e) => {
                     eprintln!("deepgram: connection ended: {e}");
-                    last_err = Some(e);
+                    last_err = Some(e.clone());
+                    if is_deepgram_non_retryable(&e) {
+                        break;
+                    }
                 }
             }
         }
@@ -477,7 +486,9 @@ fn load_deepgram_key() -> Result<String, String> {
         Ok(k) if !k.trim().is_empty() => Ok(k.trim().to_string()),
         Ok(_) => Err("Ключ Deepgram пустой. Сохраните ключ в настройках.".into()),
         Err(crate::credentials::CredentialError::Keyring(e)) => match e {
-            keyring::Error::NoEntry => Err("Ключ Deepgram не найден. Сохраните его в настройках.".into()),
+            keyring::Error::NoEntry => {
+                Err("Ключ Deepgram не найден. Сохраните его в настройках.".into())
+            }
             _ => Err(format!("{e}")),
         },
     }
@@ -511,14 +522,20 @@ pub fn deepgram_stt_start(
     }
 
     {
-        let g = dg.inner.lock().map_err(|_| "deepgram inner lock poisoned".to_string())?;
+        let g = dg
+            .inner
+            .lock()
+            .map_err(|_| "deepgram inner lock poisoned".to_string())?;
         if g.is_some() {
             return Err("Deepgram STT уже запущен.".into());
         }
     }
 
     {
-        let g = dg.running.lock().map_err(|_| "deepgram state lock poisoned".to_string())?;
+        let g = dg
+            .running
+            .lock()
+            .map_err(|_| "deepgram state lock poisoned".to_string())?;
         if *g {
             return Err("Deepgram STT уже запущен.".into());
         }
@@ -540,7 +557,9 @@ pub fn deepgram_stt_start(
     }
 
     let snapshot = {
-        let g = hub.lock().map_err(|_| "stream hub lock poisoned".to_string())?;
+        let g = hub
+            .lock()
+            .map_err(|_| "stream hub lock poisoned".to_string())?;
         DeepgramSnapshot {
             t: g.transcript.clone(),
             c: g.cost.clone(),
@@ -600,7 +619,10 @@ pub fn deepgram_stt_start(
     });
 
     {
-        let mut g = dg.inner.lock().map_err(|_| "deepgram inner lock poisoned".to_string())?;
+        let mut g = dg
+            .inner
+            .lock()
+            .map_err(|_| "deepgram inner lock poisoned".to_string())?;
         *g = Some(DeepgramRunHandle {
             audio_tx,
             join,

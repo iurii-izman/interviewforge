@@ -60,7 +60,9 @@ pub enum HintStreamEvent {
     HintFailed {
         session_id: String,
         hint_id: String,
-        /// Stable code for UI (e.g. `LITELLM_REQUEST_FAILED`); not an error body.
+        /// Stable code for UI: `LITELLM_INVALID_CREDENTIALS`, `LITELLM_RATE_LIMITED`, `LITELLM_TIMEOUT`,
+        /// `LITELLM_CIRCUIT_OPEN`, `LITELLM_EMPTY_RESPONSE`, `LITELLM_BAD_RESPONSE`, `LITELLM_HTTP_ERROR`,
+        /// `LITELLM_TRANSPORT`, or legacy `LITELLM_REQUEST_FAILED`. No error body.
         code: String,
     },
     AnswerDelta {
@@ -153,7 +155,10 @@ mod tests {
             question_type: "unknown".into(),
         };
         let v = serde_json::to_value(&e).expect("json");
-        assert_eq!(v.get("kind").and_then(|x| x.as_str()), Some("questionDetected"));
+        assert_eq!(
+            v.get("kind").and_then(|x| x.as_str()),
+            Some("questionDetected")
+        );
     }
 
     #[test]
@@ -164,7 +169,10 @@ mod tests {
             is_deep_think: false,
         };
         let v = serde_json::to_value(&e).expect("json");
-        assert_eq!(v.get("kind").and_then(|x| x.as_str()), Some("hintRunStarted"));
+        assert_eq!(
+            v.get("kind").and_then(|x| x.as_str()),
+            Some("hintRunStarted")
+        );
         assert!(v.get("isDeepThink").is_some());
     }
 }

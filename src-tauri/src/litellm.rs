@@ -1,15 +1,18 @@
 //! LiteLLM OpenAI-compatible HTTP client (`/v1/chat/completions`) + routing from settings and OS keyring.
 
+use std::thread;
 use std::time::Duration;
 
 use reqwest::blocking::Client;
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
+use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::context_builder;
 use crate::credentials::{self, CredentialSlot};
 use crate::db::Db;
+use crate::llm_reliability;
 use crate::question_detector::{StageCCallMeta, StageCClassifier, StageCOutcome};
 use crate::settings::AppSettings;
 
@@ -19,6 +22,13 @@ pub const PROVIDER_LITELLM: &str = "litellm";
 pub const DEFAULT_HINT_MODEL: &str = "claude-haiku-4-5-20251001";
 pub const DEFAULT_CLASSIFIER_MODEL: &str = "claude-haiku-4-5-20251001";
 pub const DEFAULT_DEEP_THINK_MODEL: &str = "claude-sonnet-4-6-20250514";
+
+const MAX_COMPLETION_ATTEMPTS: usize = 3;
+const BACKOFF_MS: [u64; 2] = [1000, 2000];
+const CONNECT_TIMEOUT_SECS: u64 = 15;
+const REQUEST_TIMEOUT_SECS: u64 = 90;
+const RATE_LIMIT_FALLBACK_MS: u64 = 2000;
+const RATE_LIMIT_RETRY_AFTER_CAP_SECS: u64 = 60;
 
 #[derive(Debug, Clone)]
 pub struct LlmRoutingSnapshot {
@@ -74,14 +84,86 @@ pub fn load_routing_snapshot() -> Result<LlmRoutingSnapshot, String> {
     Ok(LlmRoutingSnapshot::from_settings(&settings).with_api_key(key))
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum LlmHttpError {
-    #[error("HTTP: {0}")]
-    Http(String),
+    #[error("circuit open: too many recent failures; pause ~60s")]
+    CircuitOpen,
+    #[error("invalid credentials (HTTP {0})")]
+    InvalidCredentials(u16),
+    #[error("rate limited (HTTP {0})")]
+    RateLimited(u16),
+    #[error("timeout waiting for LiteLLM")]
+    Timeout,
+    #[error("no assistant content in completion")]
+    EmptyContent,
     #[error("JSON: {0}")]
     Json(String),
-    #[error("EMPTY_CONTENT")]
-    EmptyContent,
+    #[error("HTTP {status}")]
+    HttpStatus { status: u16 },
+    #[error("transport: {0}")]
+    Transport(String),
+}
+
+impl LlmHttpError {
+    fn is_retryable(&self) -> bool {
+        match self {
+            LlmHttpError::Timeout => true,
+            LlmHttpError::RateLimited(_) => true,
+            LlmHttpError::HttpStatus { status } => {
+                *status == 408 || *status == 425 || *status == 429 || (500..=599).contains(status)
+            }
+            LlmHttpError::Transport(_) => true,
+            LlmHttpError::CircuitOpen
+            | LlmHttpError::InvalidCredentials(_)
+            | LlmHttpError::EmptyContent
+            | LlmHttpError::Json(_) => false,
+        }
+    }
+
+    /// Short tag for Sentry (no bodies, no secrets).
+    pub fn observability_kind(&self) -> &'static str {
+        match self {
+            LlmHttpError::CircuitOpen => "circuit_open",
+            LlmHttpError::InvalidCredentials(_) => "invalid_credentials",
+            LlmHttpError::RateLimited(_) => "rate_limited",
+            LlmHttpError::Timeout => "timeout",
+            LlmHttpError::EmptyContent => "empty_content",
+            LlmHttpError::Json(_) => "json",
+            LlmHttpError::HttpStatus { .. } => "http_status",
+            LlmHttpError::Transport(_) => "transport",
+        }
+    }
+}
+
+fn classify_http_status(status: StatusCode) -> LlmHttpError {
+    let code = status.as_u16();
+    match code {
+        401 | 403 => LlmHttpError::InvalidCredentials(code),
+        429 => LlmHttpError::RateLimited(code),
+        _ if status.is_server_error() || code == 408 || code == 425 => {
+            LlmHttpError::HttpStatus { status: code }
+        }
+        _ => LlmHttpError::HttpStatus { status: code },
+    }
+}
+
+fn parse_retry_after(headers: &reqwest::header::HeaderMap) -> Option<u64> {
+    headers
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.trim().parse::<u64>().ok())
+}
+
+fn rate_limit_sleep_hint(headers: Option<&reqwest::header::HeaderMap>) -> Duration {
+    let secs = headers
+        .and_then(parse_retry_after)
+        .map(|s| s.min(RATE_LIMIT_RETRY_AFTER_CAP_SECS))
+        .unwrap_or(0);
+    if secs > 0 {
+        Duration::from_secs(secs)
+    } else {
+        Duration::from_millis(RATE_LIMIT_FALLBACK_MS)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -124,18 +206,19 @@ struct Usage {
 
 fn build_http_client() -> Result<Client, LlmHttpError> {
     Client::builder()
-        .timeout(Duration::from_secs(120))
+        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
+        .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
         .build()
-        .map_err(|e| LlmHttpError::Http(e.to_string()))
+        .map_err(|e| LlmHttpError::Transport(e.to_string()))
 }
 
-pub(crate) fn post_chat_completion(
+fn post_chat_completion_attempt(
     snapshot: &LlmRoutingSnapshot,
     model: &str,
     messages: &[ChatMessage<'_>],
     max_tokens: u32,
     temperature: f32,
-) -> Result<ChatCompletionResult, LlmHttpError> {
+) -> Result<ChatCompletionResult, (LlmHttpError, Option<HeaderMap>)> {
     let base = snapshot.base_url.trim_end_matches('/');
     let url = format!("{base}/v1/chat/completions");
 
@@ -145,7 +228,12 @@ pub(crate) fn post_chat_completion(
         let v = format!("Bearer {}", k.trim());
         headers.insert(
             AUTHORIZATION,
-            HeaderValue::from_str(&v).map_err(|e| LlmHttpError::Http(e.to_string()))?,
+            HeaderValue::from_str(&v).map_err(|e| {
+                (
+                    LlmHttpError::Transport(format!("authorization header: {e}")),
+                    None,
+                )
+            })?,
         );
     }
 
@@ -157,13 +245,20 @@ pub(crate) fn post_chat_completion(
         "stream": false,
     });
 
-    let client = build_http_client()?;
+    let client = build_http_client().map_err(|e| (e, None))?;
     let resp = client
         .post(&url)
         .headers(headers)
         .json(&body)
         .send()
-        .map_err(|e| LlmHttpError::Http(e.to_string()))?;
+        .map_err(|e| {
+            let err = if e.is_timeout() {
+                LlmHttpError::Timeout
+            } else {
+                LlmHttpError::Transport(e.to_string())
+            };
+            (err, None)
+        })?;
 
     let cost_hdr = resp
         .headers()
@@ -173,13 +268,15 @@ pub(crate) fn post_chat_completion(
         .unwrap_or(0.0);
 
     let status = resp.status();
+    let hdrs = resp.headers().clone();
     if !status.is_success() {
-        return Err(LlmHttpError::Http(format!("status {status}")));
+        let _ = resp.bytes();
+        return Err((classify_http_status(status), Some(hdrs)));
     }
 
     let parsed: ChatCompletionResponse = resp
         .json()
-        .map_err(|e| LlmHttpError::Json(e.to_string()))?;
+        .map_err(|e| (LlmHttpError::Json(e.to_string()), None))?;
 
     let content = parsed
         .choices
@@ -188,9 +285,13 @@ pub(crate) fn post_chat_completion(
         .and_then(|m| m.content.as_ref())
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .ok_or(LlmHttpError::EmptyContent)?;
+        .ok_or((LlmHttpError::EmptyContent, None))?;
 
-    let prompt_tokens = parsed.usage.as_ref().and_then(|u| u.prompt_tokens).unwrap_or(0);
+    let prompt_tokens = parsed
+        .usage
+        .as_ref()
+        .and_then(|u| u.prompt_tokens)
+        .unwrap_or(0);
     let completion_tokens = parsed
         .usage
         .as_ref()
@@ -207,12 +308,55 @@ pub(crate) fn post_chat_completion(
         model_reported,
         prompt_tokens,
         completion_tokens,
-        estimated_cost_usd: if cost_hdr > 0.0 {
-            cost_hdr
-        } else {
-            0.0
-        },
+        estimated_cost_usd: if cost_hdr > 0.0 { cost_hdr } else { 0.0 },
     })
+}
+
+pub(crate) fn post_chat_completion(
+    snapshot: &LlmRoutingSnapshot,
+    model: &str,
+    messages: &[ChatMessage<'_>],
+    max_tokens: u32,
+    temperature: f32,
+) -> Result<ChatCompletionResult, LlmHttpError> {
+    llm_reliability::llm_circuit_check().map_err(|_| LlmHttpError::CircuitOpen)?;
+
+    let mut last: Option<LlmHttpError> = None;
+    let mut last_rate_headers: Option<HeaderMap> = None;
+
+    for attempt in 0..MAX_COMPLETION_ATTEMPTS {
+        if attempt > 0 {
+            let wait = match &last {
+                Some(LlmHttpError::RateLimited(_)) => {
+                    rate_limit_sleep_hint(last_rate_headers.as_ref())
+                }
+                _ => Duration::from_millis(BACKOFF_MS[attempt - 1]),
+            };
+            thread::sleep(wait);
+        }
+
+        match post_chat_completion_attempt(snapshot, model, messages, max_tokens, temperature) {
+            Ok(r) => {
+                llm_reliability::llm_circuit_on_success();
+                return Ok(r);
+            }
+            Err((e, hdrs)) => {
+                if matches!(e, LlmHttpError::RateLimited(_)) {
+                    last_rate_headers = hdrs;
+                } else {
+                    last_rate_headers = None;
+                }
+                last = Some(e);
+                let e_ref = last.as_ref().unwrap();
+                if !e_ref.is_retryable() || attempt + 1 >= MAX_COMPLETION_ATTEMPTS {
+                    llm_reliability::llm_circuit_on_failure();
+                    return Err(e_ref.clone());
+                }
+            }
+        }
+    }
+
+    Err(last.expect("retry loop always returns on last attempt"))
 }
 
 pub fn parse_classifier_reply(raw: &str) -> Option<StageCOutcome> {
@@ -263,14 +407,8 @@ impl StageCClassifier for LitellmStageC {
             },
         ];
 
-        let res = post_chat_completion(
-            &snapshot,
-            &snapshot.classifier_model,
-            &messages,
-            32,
-            0.0,
-        )
-        .ok()?;
+        let res =
+            post_chat_completion(&snapshot, &snapshot.classifier_model, &messages, 32, 0.0).ok()?;
 
         let outcome = parse_classifier_reply(&res.content)?;
         let meta = StageCCallMeta {
@@ -361,5 +499,14 @@ mod tests {
             parse_classifier_reply("NOT"),
             Some(StageCOutcome::NotQuestion(_))
         ));
+    }
+
+    #[test]
+    fn retryable_classification() {
+        assert!(LlmHttpError::Timeout.is_retryable());
+        assert!(LlmHttpError::RateLimited(429).is_retryable());
+        assert!(LlmHttpError::HttpStatus { status: 503 }.is_retryable());
+        assert!(!LlmHttpError::InvalidCredentials(401).is_retryable());
+        assert!(!LlmHttpError::CircuitOpen.is_retryable());
     }
 }

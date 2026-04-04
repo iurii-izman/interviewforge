@@ -70,6 +70,7 @@ Implementation proceeds by milestone:
 - **Loading:** `list_prompt_files` / `read_prompt_file` in `prompt_commands.rs`; dev resolves `src-tauri/../prompts`; release bundles `../prompts` via `tauri.conf.json` `bundle.resources`. See `docs/prompts-ipc.md`.
 - **Parsing:** `parseHintOutput` in `src/hintOutputParse.ts` implements TYPE / ANSWER / ADVICE per `docs/spec.md` §10.2; issue codes and eval notes in `docs/prompt-output-contract.md`; golden text files under `fixtures/expected/hint-parse/`.
 - **Practice UI:** список промптов, предпросмотр файла и ручной разбор сырого «ответа модели» без вызова LLM.
+- **Practice + LiteLLM (Milestone 13):** `practice_register_typed_question` пишет synthetic `transcript_chunk` (speaker `practice`) + `detected_question` (`detection_stage` `typed`), затем тот же `llm_run_hint` и стрим hint/cost/status; сессия может быть `draft` / `live` / `paused` (не `ended`). Транскрипт-канал в UI не подписан — события игнорируются.
 
 ## Mock transcript engine (Milestone 7)
 
@@ -111,8 +112,27 @@ Implementation proceeds by milestone:
 - **Live (Solid):** опциональный авто-fast после `questionDetected` (только при активном mock/Deepgram), чекбокс + `localStorage`; сброс панели подсказки при новом вопросе; фазы `idle` / `running` / `ready` / `failed`; кнопки Fast / Перегенерировать / Deep Think; бейдж типа вопроса из `questionDetected.questionType`.
 - **Демо:** `stream_emit_demo_fixture` шлёт `hintRunStarted` перед дельтами.
 
+## Review and export (Milestone 14)
+
+- **Rust:** `review_commands.rs` — `review_bundle_for_session` собирает сессию, профиль/домен (имена), транскрипт, `detected_question` с вложенными `ai_response`, `cost_event` и сумму; `review_export_markdown` возвращает одну строку Markdown. `review_markdown.rs` — шаблон отчёта с оговоркой privacy и fenced-блоками для произвольного текста.
+- **SQLite:** `data_commands::update_session_notes` обновляет только `notes` и `tags` у строки `session`.
+- **Frontend:** `ReviewShell` — выбор профиля/сессии, сводка, транскрипт с бейджами partial/вопрос, карточки Q&A, таблица стоимости, сохранение заметок, кнопка скачивания `.md` через Blob (без облака).
+
+## Session controls and hotkeys (Milestone 15)
+
+- **Live:** строка статуса сессии + STT в `LiveControlBar`; «Старт сессии» только из `idle`; «Пауза» при активном mock/Deepgram; «Возобновить STT» после паузы по последнему движку (`localStorage` `interviewforge.lastSttEngine`). Горячие клавиши при **фокусе окна** и **не** в поле ввода: Esc — авария (стоп STT + сброс и перерегистрация каналов); Ctrl+Shift+S — переключение STT; Ctrl+Shift+D / R — Deep Think / перегенерация при тех же условиях, что и кнопки.
+- **Поверх окон:** `App.tsx` + `@tauri-apps/api/window` `setAlwaysOnTop`, чекбокс в rail, Ctrl+Shift+H; персист `interviewforge.alwaysOnTop`; capabilities `core:window:allow-set-always-on-top` и `allow-is-always-on-top`.
+- **Practice:** Esc и кнопка — сброс IPC-каналов подсказки без mock/Deepgram; Ctrl+Shift+D/R как в Live для LLM.
+
 ## Observability rollout
 
 - Promptfoo: active now for prompt and output-contract baseline checks
 - Langfuse: enable after Milestone 10 once the real LiteLLM path exists
 - Sentry: enable after runtime flows are stable enough to generate useful signals, target Milestone 12-16
+
+## Benchmark and polish (Milestone 17)
+
+- **Smoke:** `docs/smoke-checks.md` — automated `pnpm smoke` (Vite build + `cargo check` + `cargo test`) and a manual critical-path table for Live / Practice / Review / Settings / Knowledge / hotkeys.
+- **Benchmarks:** `docs/benchmarks.md` — measurement policy, area table, results log template, links to Promptfoo and smoke.
+- **Copy/compliance:** UI aligns with `docs/copy-sheet.md` (no stealth positioning; assistant ≠ autonomous answers); spec numbers stay **target** until the benchmarks log has **measured** rows.
+- **Residual risks:** Listed briefly in `docs/smoke-checks.md` (API dependence, detector accuracy, WASAPI, observability optional, user legal responsibility).

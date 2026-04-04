@@ -17,6 +17,7 @@ import {
   applyHintEvent,
   applyStatusEvent,
   applyTranscriptEvent,
+  formatHintFailureDetail,
   initialCostState,
   initialHintBuffers,
   initialStatusState,
@@ -26,6 +27,12 @@ import {
   type TranscriptLine,
 } from "./liveStreamApply";
 import { loadAutoHintPreference, saveAutoHintPreference } from "./liveHintStorage";
+import {
+  keyboardEventTargetIsEditable,
+  loadLastSttEngine,
+  saveLastSttEngine,
+  type LastSttEngine,
+} from "./sessionControlsStorage";
 
 type SessionUi = "idle" | "live" | "paused";
 
@@ -59,6 +66,7 @@ export default function LiveShell() {
   const [hintUiPhase, setHintUiPhase] = createSignal<HintUiPhase>("idle");
   const [hintErrorDetail, setHintErrorDetail] = createSignal<string | null>(null);
   const [autoHintAfterQuestion, setAutoHintAfterQuestion] = createSignal(loadAutoHintPreference());
+  const [lastSttEngine, setLastSttEngine] = createSignal<LastSttEngine | null>(loadLastSttEngine());
 
   let chT: Channel<TranscriptStreamEvent> | undefined;
   let chH: Channel<HintStreamEvent> | undefined;
@@ -136,11 +144,7 @@ export default function LiveShell() {
       }
       if (msg.kind === "hintFailed") {
         setHintUiPhase("failed");
-        setHintErrorDetail(
-          msg.code === "LITELLM_REQUEST_FAILED"
-            ? "Запрос к LiteLLM не выполнен (сеть, модель или ключ)."
-            : msg.code,
-        );
+        setHintErrorDetail(formatHintFailureDetail(msg.code));
       }
     });
     chC = new Channel<CostStreamEvent>((msg) => {
@@ -178,20 +182,6 @@ export default function LiveShell() {
       setBusy(false);
     }
   }
-
-  onMount(() => {
-    void wireStreams();
-    void loadProfilesAndSessions();
-
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        void emergencyStop();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    onCleanup(() => window.removeEventListener("keydown", onKey));
-  });
 
   onCleanup(() => {
     void invoke("clear_stream_channels").catch(() => {});
@@ -304,6 +294,20 @@ export default function LiveShell() {
     }
   }
 
+  function canStartMockNow() {
+    return (
+      streamsReady() &&
+      sessionId().trim().length > 0 &&
+      !mockRunning() &&
+      !deepgramRunning() &&
+      !busy()
+    );
+  }
+
+  function canStartDeepgramNow() {
+    return canStartMockNow();
+  }
+
   async function startDeepgramStt() {
     const sid = sessionId().trim();
     if (!sid || !streamsReady()) {
@@ -318,6 +322,8 @@ export default function LiveShell() {
       });
       setDeepgramRunning(true);
       setSessionUi("live");
+      saveLastSttEngine("deepgram");
+      setLastSttEngine("deepgram");
     } catch (e) {
       setError(errorMessage(e));
       setDeepgramRunning(false);
@@ -349,6 +355,8 @@ export default function LiveShell() {
       await invoke("mock_transcript_engine_start", { sessionId: sid });
       setMockRunning(true);
       setSessionUi("live");
+      saveLastSttEngine("mock");
+      setLastSttEngine("mock");
     } catch (e) {
       setError(errorMessage(e));
       setMockRunning(false);
@@ -370,7 +378,7 @@ export default function LiveShell() {
   }
 
   function onStartSession() {
-    if (!streamsReady()) {
+    if (!streamsReady() || sessionUi() !== "idle") {
       return;
     }
     setSessionUi("live");
@@ -378,11 +386,57 @@ export default function LiveShell() {
   }
 
   async function onPauseSession() {
-    if (sessionUi() !== "live") {
+    if (!mockRunning() && !deepgramRunning()) {
       return;
     }
     await stopAllSttEngines();
     setSessionUi("paused");
+  }
+
+  async function resumeSttFromPause() {
+    if (sessionUi() !== "paused" || !streamsReady() || busy()) {
+      return;
+    }
+    const kind = lastSttEngine();
+    if (kind === "mock") {
+      await startMockTranscript();
+    } else if (kind === "deepgram") {
+      await startDeepgramStt();
+    }
+  }
+
+  async function toggleSttShortcut() {
+    if (!streamsReady() || busy() || !sessionId().trim()) {
+      return;
+    }
+    if (mockRunning() || deepgramRunning()) {
+      await stopAllSttEngines();
+      setSessionUi("paused");
+      return;
+    }
+    if (sessionUi() === "paused") {
+      await resumeSttFromPause();
+      return;
+    }
+    if (sessionUi() === "live") {
+      const last = lastSttEngine();
+      if (last === "mock" && canStartMockNow()) {
+        await startMockTranscript();
+      } else if (last === "deepgram" && canStartDeepgramNow()) {
+        await startDeepgramStt();
+      }
+      return;
+    }
+    if (sessionUi() === "idle") {
+      const last = lastSttEngine();
+      if (last === "mock" && canStartMockNow()) {
+        await startMockTranscript();
+      } else if (last === "deepgram" && canStartDeepgramNow()) {
+        await startDeepgramStt();
+      } else {
+        onStartSession();
+      }
+    }
   }
 
   async function onEndSession() {
@@ -390,6 +444,22 @@ export default function LiveShell() {
     setSessionUi("idle");
     resetLiveBuffers();
     setError(null);
+  }
+
+  function llmHintShortcutAllowed() {
+    return (
+      streamsReady() &&
+      sessionId().trim().length > 0 &&
+      lastDetectedQuestion()?.sessionId === sessionId().trim() &&
+      !hintBusy()
+    );
+  }
+
+  function regenerateShortcutAllowed() {
+    return (
+      llmHintShortcutAllowed() &&
+      (hintUiPhase() === "ready" || hintUiPhase() === "failed")
+    );
   }
 
   const hintTypeLabel = () => {
@@ -411,12 +481,6 @@ export default function LiveShell() {
     return null;
   };
 
-  const canMock =
-    streamsReady() &&
-    sessionId().trim().length > 0 &&
-    !mockRunning() &&
-    !deepgramRunning() &&
-    !busy();
   const canRequestLlmHint =
     streamsReady() &&
     sessionId().trim().length > 0 &&
@@ -427,14 +491,64 @@ export default function LiveShell() {
     canRequestLlmHint &&
     (hintUiPhase() === "ready" || hintUiPhase() === "failed");
 
-  const canDeepgram =
-    streamsReady() &&
-    sessionId().trim().length > 0 &&
-    !deepgramRunning() &&
-    !mockRunning() &&
-    !busy();
   const showStopMock = mockRunning();
   const showStopDeepgram = deepgramRunning();
+
+  const sttActive = () => mockRunning() || deepgramRunning();
+  const lastSttLabel = () =>
+    lastSttEngine() === "mock" ? "mock STT" : lastSttEngine() === "deepgram" ? "Deepgram" : null;
+
+  const canPauseSession = () => sttActive() && streamsReady() && !busy();
+  const canResumeSession = () =>
+    sessionUi() === "paused" &&
+    Boolean(lastSttEngine()) &&
+    streamsReady() &&
+    !busy() &&
+    sessionId().trim().length > 0;
+  const canStartSessionUi = () =>
+    sessionUi() === "idle" && streamsReady() && !busy() && sessionId().trim().length > 0;
+  const canEndSessionUi = () => streamsReady() && !busy() && sessionId().trim().length > 0;
+
+  onMount(() => {
+    void wireStreams();
+    void loadProfilesAndSessions();
+
+    const onKey = (ev: KeyboardEvent) => {
+      if (keyboardEventTargetIsEditable(ev)) {
+        return;
+      }
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        void emergencyStop();
+        return;
+      }
+      if (!ev.ctrlKey || !ev.shiftKey || ev.repeat) {
+        return;
+      }
+      const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+      if (key === "s") {
+        ev.preventDefault();
+        void toggleSttShortcut();
+        return;
+      }
+      if (key === "d") {
+        ev.preventDefault();
+        if (llmHintShortcutAllowed()) {
+          void runLlmHint(true);
+        }
+        return;
+      }
+      if (key === "r") {
+        ev.preventDefault();
+        if (regenerateShortcutAllowed()) {
+          void runLlmHint(false);
+        }
+        return;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    onCleanup(() => window.removeEventListener("keydown", onKey));
+  });
 
   return (
     <div class="live-shell">
@@ -515,7 +629,7 @@ export default function LiveShell() {
             <button
               type="button"
               class="btn-primary"
-              disabled={!canMock}
+              disabled={!canStartMockNow()}
               onClick={() => void startMockTranscript()}
             >
               Запустить mock STT
@@ -547,7 +661,7 @@ export default function LiveShell() {
             <button
               type="button"
               class="btn-primary"
-              disabled={!canDeepgram}
+              disabled={!canStartDeepgramNow()}
               onClick={() => void startDeepgramStt()}
             >
               Запустить Deepgram STT
@@ -617,18 +731,20 @@ export default function LiveShell() {
         cost={cost()}
         streamsReady={streamsReady()}
         sessionBusy={busy()}
+        sessionUi={sessionUi()}
+        sttActive={sttActive()}
+        lastSttLabel={lastSttLabel()}
+        canStartSession={canStartSessionUi()}
+        canPauseSession={canPauseSession()}
+        canResumeSession={canResumeSession()}
+        canEndSession={canEndSessionUi()}
         onStartSession={onStartSession}
         onPauseSession={() => void onPauseSession()}
+        onResumeSession={() => void resumeSttFromPause()}
         onEndSession={() => void onEndSession()}
         onEmergencyStop={emergencyStop}
         onRunDemo={runDemo}
       />
-
-      <p class="live-session-note" role="status">
-        Локальное состояние UI:{" "}
-        {sessionUi() === "idle" ? "не активна" : sessionUi() === "live" ? "активна" : "на паузе"}. Пауза/завершение
-        посылают остановку mock и Deepgram STT.
-      </p>
     </div>
   );
 }

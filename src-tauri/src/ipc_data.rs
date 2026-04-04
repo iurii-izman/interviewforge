@@ -3,8 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::db::{
-    self, Cheatsheet, DomainProfile, NewCheatsheet, NewDomainProfile, NewProfile, NewSession,
-    NewStoryCard, Profile, Session, SessionStatus, StoryCard,
+    self, AiResponse, Cheatsheet, CostEvent, DomainProfile, NewCheatsheet, NewDomainProfile,
+    NewProfile, NewSession, NewStoryCard, Profile, Session, SessionStatus, StoryCard,
+    TranscriptChunk,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -254,7 +255,10 @@ pub fn validate_language(s: &str) -> Result<(), ValidationError> {
 }
 
 /// Server-side merge for profile updates: keep `created_at`, refresh `updated_at`.
-pub fn profile_from_update_dto(dto: ProfileDto, existing: Profile) -> Result<Profile, ValidationError> {
+pub fn profile_from_update_dto(
+    dto: ProfileDto,
+    existing: Profile,
+) -> Result<Profile, ValidationError> {
     if dto.name.trim().is_empty() {
         return Err(ValidationError::EmptyProfileName);
     }
@@ -296,10 +300,7 @@ pub fn cheatsheet_from_update_dto(dto: CheatsheetDto, existing: Cheatsheet) -> C
     }
 }
 
-pub fn new_session_draft(
-    profile_id: String,
-    domain_profile_id: String,
-) -> NewSession {
+pub fn new_session_draft(profile_id: String, domain_profile_id: String) -> NewSession {
     NewSession {
         profile_id: profile_id.trim().to_string(),
         domain_profile_id: domain_profile_id.trim().to_string(),
@@ -309,4 +310,115 @@ pub fn new_session_draft(
         notes: String::new(),
         tags: String::new(),
     }
+}
+
+// --- Review / export (Milestone 14) ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptChunkReviewDto {
+    pub id: String,
+    pub speaker: String,
+    pub text: String,
+    pub start_sec: f64,
+    pub end_sec: f64,
+    pub is_partial: bool,
+    pub created_at: String,
+}
+
+impl From<TranscriptChunk> for TranscriptChunkReviewDto {
+    fn from(c: TranscriptChunk) -> Self {
+        Self {
+            id: c.id,
+            speaker: c.speaker,
+            text: c.text,
+            start_sec: c.start_sec,
+            end_sec: c.end_sec,
+            is_partial: c.is_partial,
+            created_at: c.created_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiResponseReviewDto {
+    pub id: String,
+    pub detected_question_id: String,
+    pub provider: String,
+    pub model: String,
+    pub answer_text: String,
+    pub advice_text: String,
+    pub is_deep_think: bool,
+    pub prompt_tokens: i32,
+    pub completion_tokens: i32,
+    pub estimated_cost_usd: f64,
+    pub created_at: String,
+}
+
+impl From<AiResponse> for AiResponseReviewDto {
+    fn from(a: AiResponse) -> Self {
+        Self {
+            id: a.id,
+            detected_question_id: a.detected_question_id,
+            provider: a.provider,
+            model: a.model,
+            answer_text: a.answer_text,
+            advice_text: a.advice_text,
+            is_deep_think: a.is_deep_think,
+            prompt_tokens: a.prompt_tokens,
+            completion_tokens: a.completion_tokens,
+            estimated_cost_usd: a.estimated_cost_usd,
+            created_at: a.created_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectedQuestionReviewDto {
+    pub id: String,
+    pub transcript_chunk_id: String,
+    pub normalized_text: String,
+    pub question_type: String,
+    pub confidence: f64,
+    pub detection_stage: String,
+    pub created_at: String,
+    pub responses: Vec<AiResponseReviewDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CostEventReviewDto {
+    pub id: String,
+    pub provider: String,
+    pub model: String,
+    pub event_type: String,
+    pub amount_usd: f64,
+    pub created_at: String,
+}
+
+impl From<CostEvent> for CostEventReviewDto {
+    fn from(c: CostEvent) -> Self {
+        Self {
+            id: c.id,
+            provider: c.provider,
+            model: c.model,
+            event_type: c.event_type,
+            amount_usd: c.amount_usd,
+            created_at: c.created_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewBundleDto {
+    pub session: SessionDto,
+    pub profile_name: String,
+    pub domain_name: String,
+    pub transcript: Vec<TranscriptChunkReviewDto>,
+    pub questions: Vec<DetectedQuestionReviewDto>,
+    pub cost_events: Vec<CostEventReviewDto>,
+    pub cost_total_usd: f64,
 }

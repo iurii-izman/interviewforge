@@ -4,7 +4,9 @@ use std::sync::Mutex;
 
 use tauri::ipc::Channel;
 
-use crate::stream_events::{CostStreamEvent, HintStreamEvent, StatusStreamEvent, TranscriptStreamEvent};
+use crate::stream_events::{
+    CostStreamEvent, HintStreamEvent, StatusStreamEvent, TranscriptStreamEvent,
+};
 
 #[derive(Default, Clone)]
 pub struct StreamHub {

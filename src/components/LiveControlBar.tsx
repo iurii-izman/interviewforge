@@ -30,15 +30,25 @@ function statusPresentation(phase: string): { dot: string; label: string } {
   return { dot: "status-dot-idle", label: phase };
 }
 
+export type LiveSessionUi = "idle" | "live" | "paused";
+
 export default function LiveControlBar(props: {
   status: StatusUiState;
   cost: CostUiState;
   streamsReady: boolean;
   sessionBusy: boolean;
+  sessionUi: LiveSessionUi;
+  sttActive: boolean;
+  lastSttLabel: string | null;
+  canStartSession: boolean;
+  canPauseSession: boolean;
+  canResumeSession: boolean;
+  canEndSession: boolean;
   onStartSession: () => void;
   onPauseSession: () => void;
+  onResumeSession: () => void;
   onEndSession: () => void;
-  onEmergencyStop: () => void;
+  onEmergencyStop: () => void | Promise<void>;
   onRunDemo: () => void;
 }) {
   const pres = () => statusPresentation(props.status.phase);
@@ -61,42 +71,75 @@ export default function LiveControlBar(props: {
     return `Оценка стоимости сессии: $${t.toFixed(4)} ${props.cost.currency}`;
   };
 
+  const sessionLine = () => {
+    const u =
+      props.sessionUi === "idle"
+        ? "ожидание"
+        : props.sessionUi === "live"
+          ? "активна"
+          : "пауза";
+    const stt = props.sttActive ? "STT вкл." : "STT выкл.";
+    const mem = props.lastSttLabel ? ` · последний движок: ${props.lastSttLabel}` : "";
+    return `Сессия: ${u} · ${stt}${mem}`;
+  };
+
   return (
     <footer class="live-control-bar">
+      <p class="live-session-control-line" role="status">
+        {sessionLine()}
+      </p>
       <div class="live-control-session">
         <button
           type="button"
           class="btn-primary"
-          disabled={!props.streamsReady || props.sessionBusy}
+          disabled={!props.canStartSession}
           onClick={() => props.onStartSession()}
+          title="Готовит live-режим без STT. STT запускается отдельно или горячей клавишей Ctrl+Shift+S."
         >
           Старт сессии
         </button>
         <button
           type="button"
           class="shell-btn-add"
-          disabled={!props.streamsReady || props.sessionBusy}
+          disabled={!props.canResumeSession}
+          onClick={() => props.onResumeSession()}
+          title="Возобновить последний mock или Deepgram после паузы."
+        >
+          Возобновить STT
+        </button>
+        <button
+          type="button"
+          class="shell-btn-add"
+          disabled={!props.canPauseSession}
           onClick={() => props.onPauseSession()}
+          title="Остановить mock/Deepgram, оставить сессию на паузе."
         >
           Пауза
         </button>
         <button
           type="button"
           class="btn-secondary"
-          disabled={!props.streamsReady || props.sessionBusy}
+          disabled={!props.canEndSession}
           onClick={() => props.onEndSession()}
+          title="Остановить STT, сбросить буферы подсказки и транскрипта."
         >
           Завершить
         </button>
         <button
           type="button"
           class="btn-danger"
-          onClick={() => props.onEmergencyStop()}
-          title="Сбрасывает локальный поток и отключает каналы. Также: клавиша Esc на этом экране."
+          onClick={() => void props.onEmergencyStop()}
+          title="Останавливает STT, сбрасывает IPC-каналы и переподключает их. Esc на экране Live."
         >
           Аварийная остановка
         </button>
       </div>
+
+      <p class="live-hotkey-hint">
+        Горячие клавиши (окно в фокусе, не в поле ввода):{" "}
+        <kbd>Esc</kbd> — авария; <kbd>Ctrl+Shift+S</kbd> — стоп/старт STT; <kbd>Ctrl+Shift+D</kbd> — Deep Think;{" "}
+        <kbd>Ctrl+Shift+R</kbd> — перегенерация. <kbd>Ctrl+Shift+H</kbd> — поверх окон (см. боковую панель).
+      </p>
 
       <div class="live-control-transparency">
         <div class={`status-pill ${pres().dot}`} role="status">

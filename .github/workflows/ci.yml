@@ -29,8 +29,5 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Frontend build
-        run: pnpm build
-
-      - name: Cargo check
-        run: cargo check --manifest-path src-tauri/Cargo.toml
+      - name: Smoke gate
+        run: pnpm smoke

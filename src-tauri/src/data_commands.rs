@@ -6,9 +6,10 @@ use tauri::State;
 use crate::commands::UiError;
 use crate::db::{Db, NewCheatsheet, NewDomainProfile, NewStoryCard};
 use crate::ipc_data::{
-    cheatsheet_from_update_dto, new_session_draft, profile_from_update_dto, story_card_from_update_dto,
-    CheatsheetDto, CreateSessionDraftDto, DomainProfileDto, NewCheatsheetDto, NewDomainProfileDto,
-    NewProfileDto, NewStoryCardDto, ProfileDto, SessionDto, StoryCardDto,     ValidationError,
+    cheatsheet_from_update_dto, new_session_draft, profile_from_update_dto,
+    story_card_from_update_dto, CheatsheetDto, CreateSessionDraftDto, DomainProfileDto,
+    NewCheatsheetDto, NewDomainProfileDto, NewProfileDto, NewStoryCardDto, ProfileDto, SessionDto,
+    StoryCardDto, ValidationError,
 };
 
 fn map_validation(e: ValidationError) -> UiError {
@@ -147,7 +148,10 @@ pub fn list_story_cards(
 }
 
 #[tauri::command(rename_all = "camelCase")]
-pub fn get_story_card(state: State<'_, Mutex<Db>>, id: String) -> Result<Option<StoryCardDto>, UiError> {
+pub fn get_story_card(
+    state: State<'_, Mutex<Db>>,
+    id: String,
+) -> Result<Option<StoryCardDto>, UiError> {
     let db = state.lock().map_err(|_| UiError {
         code: "LOCK_POISONED".to_string(),
         message: "Внутренняя ошибка блокировки базы данных.".to_string(),
@@ -338,7 +342,8 @@ pub fn delete_domain_profile_custom(
         code: "LOCK_POISONED".to_string(),
         message: "Внутренняя ошибка блокировки базы данных.".to_string(),
     })?;
-    db.domain_profile_delete_custom(id.trim()).map_err(map_db_err)
+    db.domain_profile_delete_custom(id.trim())
+        .map_err(map_db_err)
 }
 
 // --- Session (draft + list) ---
@@ -375,4 +380,41 @@ pub fn list_sessions_for_profile(
         .sessions_list_for_profile(profile_id.trim())
         .map_err(map_db_err)?;
     Ok(rows.into_iter().map(Into::into).collect())
+}
+
+/// Updates only `notes` and `tags` on a session row (review / post-session).
+#[tauri::command(rename_all = "camelCase")]
+pub fn update_session_notes(
+    state: State<'_, Mutex<Db>>,
+    session_id: String,
+    notes: String,
+    tags: String,
+) -> Result<(), UiError> {
+    let sid = session_id.trim();
+    if sid.is_empty() {
+        return Err(UiError {
+            code: "INVALID_SESSION".to_string(),
+            message: "Укажите идентификатор сессии.".to_string(),
+        });
+    }
+    let db = state.lock().map_err(|_| UiError {
+        code: "LOCK_POISONED".to_string(),
+        message: "Внутренняя ошибка блокировки базы данных.".to_string(),
+    })?;
+    let Some(mut row) = db.session_get(sid).map_err(map_db_err)? else {
+        return Err(UiError {
+            code: "NOT_FOUND".to_string(),
+            message: "Сессия не найдена.".to_string(),
+        });
+    };
+    row.notes = notes;
+    row.tags = tags;
+    let ok = db.session_update(&row).map_err(map_db_err)?;
+    if !ok {
+        return Err(UiError {
+            code: "NOT_FOUND".to_string(),
+            message: "Сессия не найдена.".to_string(),
+        });
+    }
+    Ok(())
 }

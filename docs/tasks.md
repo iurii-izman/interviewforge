@@ -2,17 +2,17 @@
 
 ## Milestone 1. Repository Skeleton and Rules
 
-- scaffold Tauri 2 + Solid.js + TypeScript + pnpm
-- create base directories for app, docs, prompts and fixtures
-- create README, AGENTS and Cursor rules
-- keep the app buildable without business logic
+- [x] scaffold Tauri 2 + Solid.js + TypeScript + pnpm
+- [x] create base directories for app, docs, prompts and fixtures
+- [x] create README, AGENTS and Cursor rules
+- [x] keep the app buildable without business logic
 
 ## Milestone 2. Settings and Credentials
 
-- define typed settings models
-- persist non-secret settings
-- add Windows Credential Vault abstraction
-- add settings UI and validation
+- [x] define typed settings models
+- [x] persist non-secret settings
+- [x] add Windows Credential Vault abstraction
+- [x] add settings UI and validation
 
 ## Milestone 3. Database and Repository Layer
 
@@ -83,35 +83,39 @@
 
 ## Milestone 13. Practice Mode
 
-- allow typed question input
-- reuse prompt contracts and context logic
+- [x] allow typed question input
+- [x] reuse prompt contracts and context logic (`hint.md` + domain + `context_builder`; `practice_register_typed_question` + `llm_run_hint`)
+- [x] profile / domain / session picker + черновик; fast, regenerate, deep think; каналы без live-транскрипта
 
 ## Milestone 14. Review and Export
 
-- implement post-session report
-- add markdown export
-- show transcript, questions, hints and cost summary
+- [x] implement post-session report (`review_bundle_for_session` + экран «Разбор»)
+- [x] add markdown export (`review_export_markdown`, скачивание `.md` локально)
+- [x] show transcript, questions, hints and cost summary
+- [x] заметки/теги сессии: `update_session_notes` (SQLite, без секретов)
 
 ## Milestone 15. Hotkeys and Session Controls
 
-- add start/stop
-- add pause
-- add deep think
-- add regenerate
-- add always-on-top
-- add emergency stop
+- [x] add start/stop (UI + Ctrl+Shift+S для STT: стоп/старт/возобновление последнего движка)
+- [x] add pause / resume STT (кнопки; STT toggle через Ctrl+Shift+S, без отдельной одиночной S)
+- [x] add deep think (кнопка + Ctrl+Shift+D на Live, то же в Practice)
+- [x] add regenerate (кнопка + Ctrl+Shift+R)
+- [x] add always-on-top (боковая панель + Ctrl+Shift+H, `localStorage` + `core:window` ACL)
+- [x] add emergency stop (Live: Esc + кнопка; Practice: Esc + кнопка сброса каналов)
 
 ## Milestone 16. Reliability
 
-- STT reconnect handling
-- LLM timeout and fallback handling
-- invalid credential handling
-- rate limit handling
-- circuit breaker
-- integrate Sentry once runtime flows are mature enough
+- [x] STT reconnect handling (no wasted triple-retry on Deepgram API auth / fatal `err_msg`)
+- [x] LLM timeout and bounded retries (connect/request timeouts, exponential backoff)
+- [x] invalid credential handling (401/403 → stable hint codes + UI copy)
+- [x] rate limit handling (429 retries + `Retry-After` cap)
+- [x] circuit breaker (in-process LiteLLM gate after consecutive failures)
+- [x] Sentry warning on terminal LiteLLM failures (tags only; Langfuse unchanged, async)
 
 ## Milestone 17. Benchmark and Polish
 
-- add smoke checks
-- add benchmark helper notes
-- validate copy and compliance wording
+- [x] smoke checks (`docs/smoke-checks.md`, `pnpm smoke`)
+- [x] benchmark helper notes (`docs/benchmarks.md` — table, results log, hooks)
+- [x] copy/compliance pass (rail + settings assistant wording; `copy-sheet` reference)
+- [x] minor UX/a11y (nav `aria-current`, loading copy consistency)
+- [x] residual risks documented (`docs/smoke-checks.md` § Residual risks)

@@ -21,7 +21,12 @@ InterviewForge is a local-first desktop assistant for interview practice, live s
 - anti-screen-share
 - anti-proctoring
 - stealth mode
-- answers for you
+- answers for you (implies autonomous answering; prefer “подсказки”, “структура ответа”, “вы формулируете ответ”)
+
+## UI compliance
+
+- In-app copy: sidebar (`App.tsx`) and settings blurb (`SettingsForm.tsx`) should stay within **Allowed** / **Disallowed** above.
+- Periodic scan: search the `src/` tree for disallowed English tokens before release (see also `docs/smoke-checks.md` § Compliance copy).
 
 ## Mandatory Status Labels
 

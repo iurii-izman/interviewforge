@@ -155,3 +155,21 @@ fn emit_langfuse_async(obs: LlmObservation) {
 pub fn on_llm_completed(obs: &LlmObservation) {
     emit_langfuse_async(obs.clone());
 }
+
+/// LiteLLM call failed after retries / circuit; tags only (no bodies, no keys).
+pub fn on_llm_transport_failure(failure_kind: &str, path_type: Option<&str>) {
+    if failure_kind.is_empty() {
+        return;
+    }
+    sentry::configure_scope(|scope| {
+        scope.set_tag("llm.failure_kind", failure_kind);
+        if let Some(p) = path_type {
+            scope.set_tag("llm.path_type", p);
+        }
+    });
+    let suffix = path_type.map(|p| format!(" ({p})")).unwrap_or_default();
+    sentry::capture_message(
+        &format!("LiteLLM call failed{suffix}: {failure_kind}"),
+        sentry::Level::Warning,
+    );
+}

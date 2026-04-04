@@ -73,6 +73,28 @@ body {
   color: #e8eaed;
 }
 
+.app-rail-always {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  color: #c4c7ce;
+  cursor: pointer;
+  user-select: none;
+}
+
+.app-rail-always input {
+  margin: 0;
+  accent-color: #8ab4f8;
+}
+
+.app-rail-hotkeys {
+  margin: 0;
+  font-size: 0.65rem;
+  line-height: 1.35;
+  color: #7d8288;
+}
+
 .app-rail-privacy {
   margin: auto 0 0;
   font-size: 0.65rem;
@@ -705,6 +727,30 @@ body {
   margin-top: 0.65rem;
 }
 
+.live-session-control-line {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #9aa0a6;
+  line-height: 1.4;
+}
+
+.live-hotkey-hint {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: #7d8288;
+}
+
+.live-hotkey-hint kbd {
+  font-family: ui-monospace, "Cascadia Mono", monospace;
+  font-size: 0.62rem;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+  border: 1px solid #3c4043;
+  background: #14171c;
+  color: #c4c7ce;
+}
+
 .live-control-bar {
   display: flex;
   flex-direction: column;
@@ -823,6 +869,28 @@ body {
 }
 
 /* Practice + Review */
+.practice-hotkey-hint {
+  margin: 0 0 1rem;
+  max-width: 44rem;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: #7d8288;
+}
+
+.practice-hotkey-hint kbd {
+  font-family: ui-monospace, "Cascadia Mono", monospace;
+  font-size: 0.62rem;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+  border: 1px solid #3c4043;
+  background: #14171c;
+  color: #c4c7ce;
+}
+
+.practice-emergency-row {
+  margin-bottom: 0.75rem;
+}
+
 .practice-block {
   margin-bottom: 1.25rem;
   max-width: 44rem;
@@ -839,6 +907,31 @@ body {
 .practice-field-inline {
   flex: 1 1 12rem;
   min-width: 10rem;
+}
+
+.practice-field-grow {
+  flex: 2 1 18rem;
+  min-width: 12rem;
+}
+
+.practice-llm-footer {
+  margin: 0.75rem 0 1rem;
+  padding: 0.65rem 0.75rem;
+  max-width: 44rem;
+  border: 1px solid #2d3136;
+  border-radius: 8px;
+  background: #0f1216;
+}
+
+.practice-llm-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.practice-cost-line {
+  margin: 0;
 }
 
 .practice-prompt-preview {
@@ -930,5 +1023,177 @@ body {
 .review-card-title {
   margin: 0 0 0.35rem;
   font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.review-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+  max-width: 52rem;
+}
+
+.review-field-inline {
+  flex: 1 1 12rem;
+  min-width: 10rem;
+}
+
+.review-field-grow {
+  flex: 2 1 18rem;
+}
+
+.review-detail {
+  max-width: 52rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.review-section {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #3c4043;
+  border-radius: 10px;
+  background: #14171c;
+}
+
+.review-summary-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #c4c7ce;
+}
+
+.review-transcript-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.review-transcript-item {
+  border: 1px solid #2d3136;
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  background: #0c0e12;
+}
+
+.review-transcript-item.is-partial {
+  border-color: #5f6368;
+}
+
+.review-transcript-item.has-question {
+  border-color: #fdd663;
+}
+
+.review-transcript-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: #9aa0a6;
+  margin-bottom: 0.25rem;
+}
+
+.review-transcript-speaker {
+  font-weight: 600;
+  color: #e8eaed;
+}
+
+.review-transcript-text {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #c4c7ce;
+  font-family: inherit;
+}
+
+.review-badge {
+  font-size: 0.65rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: #2d3136;
+  color: #e8eaed;
+}
+
+.review-badge-q {
+  background: #3c2f0a;
+  color: #fdd663;
+}
+
+.review-question-card {
+  border: 1px solid #2d3136;
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  margin-bottom: 0.65rem;
+  background: #0c0e12;
+}
+
+.review-question-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.review-question-title {
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: #e8eaed;
+}
+
+.review-question-body {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: #c4c7ce;
+}
+
+.review-response-block {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #2d3136;
+}
+
+.review-response-meta {
+  font-size: 0.72rem;
+  color: #9aa0a6;
+  margin-bottom: 0.35rem;
+}
+
+.review-hint-block {
+  margin-bottom: 0.35rem;
+}
+
+.review-table-wrap {
+  overflow-x: auto;
+}
+
+.review-cost-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.review-cost-table th,
+.review-cost-table td {
+  border: 1px solid #2d3136;
+  padding: 0.35rem 0.45rem;
+  text-align: left;
+}
+
+.review-cost-table th {
+  background: #0c0e12;
+  color: #9aa0a6;
   font-weight: 600;
 }

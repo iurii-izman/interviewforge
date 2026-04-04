@@ -1,7 +1,9 @@
 //! Budgeted context assembly for LiteLLM hint / deep-think / Stage C (Milestone 11).
 //! Char budgets are a pragmatic proxy for token limits (~2k / ~4k target in `docs/spec.md` §9.2).
 
-use crate::db::{AiResponse, Db, DbError, DetectedQuestion, Profile, Session, StoryCard, TranscriptChunk};
+use crate::db::{
+    AiResponse, Db, DbError, DetectedQuestion, Profile, Session, StoryCard, TranscriptChunk,
+};
 
 // --- Explicit budgets (characters, UTF-8 safe) --------------------------------
 
@@ -170,7 +172,12 @@ fn format_story_card(card: &StoryCard) -> String {
     )
 }
 
-fn pack_story_cards(cards: &[StoryCard], scores: &[i32], max_cards: usize, budget: usize) -> String {
+fn pack_story_cards(
+    cards: &[StoryCard],
+    scores: &[i32],
+    max_cards: usize,
+    budget: usize,
+) -> String {
     let mut order: Vec<usize> = (0..cards.len()).collect();
     order.sort_by(|&a, &b| {
         scores[b]
@@ -248,7 +255,11 @@ fn pack_qa_memory(
     Ok(out)
 }
 
-fn final_transcript_lines(db: &Db, session_id: &str, max_lines: usize) -> Result<Vec<String>, DbError> {
+fn final_transcript_lines(
+    db: &Db,
+    session_id: &str,
+    max_lines: usize,
+) -> Result<Vec<String>, DbError> {
     let mut chunks: Vec<TranscriptChunk> = db
         .transcript_chunks_list_for_session(session_id)?
         .into_iter()
@@ -357,7 +368,10 @@ pub fn build_hint_user_context(
     push_section!("Profile snapshot", profile_block);
     push_section!("Relevant STAR story cards", stories_block);
     push_section!("Recent Q&A in this session", qa_block);
-    push_section!("Recent final transcript (oldest → newest)", transcript_block);
+    push_section!(
+        "Recent final transcript (oldest → newest)",
+        transcript_block
+    );
 
     let qsec = format!(
         "### Current question (normalized)\n{}\n",

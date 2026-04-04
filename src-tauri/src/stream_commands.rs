@@ -5,7 +5,9 @@ use serde::Deserialize;
 use tauri::ipc::JavaScriptChannelId;
 use tauri::{State, WebviewWindow};
 
-use crate::stream_events::{CostStreamEvent, HintStreamEvent, StatusStreamEvent, TranscriptStreamEvent};
+use crate::stream_events::{
+    CostStreamEvent, HintStreamEvent, StatusStreamEvent, TranscriptStreamEvent,
+};
 use crate::stream_hub::SharedStreamHub;
 
 #[derive(Deserialize)]
@@ -25,7 +27,9 @@ pub fn register_stream_channels(
     dto: RegisterStreamChannelsDto,
 ) -> Result<(), String> {
     let webview = window.as_ref().clone();
-    let mut g = hub.lock().map_err(|_| "stream hub lock poisoned".to_string())?;
+    let mut g = hub
+        .lock()
+        .map_err(|_| "stream hub lock poisoned".to_string())?;
     g.transcript = Some(dto.transcript.channel_on(webview.clone()));
     g.hint = Some(dto.hint.channel_on(webview.clone()));
     g.cost = Some(dto.cost.channel_on(webview.clone()));
@@ -36,7 +40,9 @@ pub fn register_stream_channels(
 /// Drops all stream channel endpoints (stops sending to the previous JS callbacks).
 #[tauri::command(rename_all = "camelCase")]
 pub fn clear_stream_channels(hub: State<'_, SharedStreamHub>) -> Result<(), String> {
-    let mut g = hub.lock().map_err(|_| "stream hub lock poisoned".to_string())?;
+    let mut g = hub
+        .lock()
+        .map_err(|_| "stream hub lock poisoned".to_string())?;
     *g = crate::stream_hub::StreamHub::default();
     Ok(())
 }
@@ -45,7 +51,9 @@ pub fn clear_stream_channels(hub: State<'_, SharedStreamHub>) -> Result<(), Stri
 #[tauri::command(rename_all = "camelCase")]
 pub fn stream_emit_demo_fixture(hub: State<'_, SharedStreamHub>) -> Result<(), String> {
     let snapshot = {
-        let g = hub.lock().map_err(|_| "stream hub lock poisoned".to_string())?;
+        let g = hub
+            .lock()
+            .map_err(|_| "stream hub lock poisoned".to_string())?;
         StreamSnapshot {
             t: g.transcript.clone(),
             h: g.hint.clone(),
@@ -54,10 +62,18 @@ pub fn stream_emit_demo_fixture(hub: State<'_, SharedStreamHub>) -> Result<(), S
         }
     };
 
-    let t = snapshot.t.ok_or_else(|| "transcript channel not registered".to_string())?;
-    let h = snapshot.h.ok_or_else(|| "hint channel not registered".to_string())?;
-    let c = snapshot.c.ok_or_else(|| "cost channel not registered".to_string())?;
-    let s = snapshot.s.ok_or_else(|| "status channel not registered".to_string())?;
+    let t = snapshot
+        .t
+        .ok_or_else(|| "transcript channel not registered".to_string())?;
+    let h = snapshot
+        .h
+        .ok_or_else(|| "hint channel not registered".to_string())?;
+    let c = snapshot
+        .c
+        .ok_or_else(|| "cost channel not registered".to_string())?;
+    let s = snapshot
+        .s
+        .ok_or_else(|| "status channel not registered".to_string())?;
 
     let session_id = "demo-session".to_string();
     let hint_id = "demo-hint".to_string();
@@ -117,7 +133,12 @@ pub fn stream_emit_demo_fixture(hub: State<'_, SharedStreamHub>) -> Result<(), S
     })
     .map_err(|e| e.to_string())?;
 
-    send_phase("thinking", None, Some("litellm"), Some("claude-haiku-4-5-20251001"))?;
+    send_phase(
+        "thinking",
+        None,
+        Some("litellm"),
+        Some("claude-haiku-4-5-20251001"),
+    )?;
 
     h.send(HintStreamEvent::HintRunStarted {
         session_id: session_id.clone(),

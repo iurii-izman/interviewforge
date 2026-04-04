@@ -113,7 +113,10 @@ impl Db {
         Ok(row)
     }
 
-    pub fn story_cards_list_for_profile(&self, profile_id: &str) -> Result<Vec<StoryCard>, DbError> {
+    pub fn story_cards_list_for_profile(
+        &self,
+        profile_id: &str,
+    ) -> Result<Vec<StoryCard>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT id, profile_id, title, situation, task, action, result, tags, importance, updated_at
              FROM story_card WHERE profile_id = ?1 ORDER BY importance DESC, updated_at DESC",
@@ -171,7 +174,10 @@ impl Db {
         Ok(row)
     }
 
-    pub fn cheatsheets_list_for_profile(&self, profile_id: &str) -> Result<Vec<Cheatsheet>, DbError> {
+    pub fn cheatsheets_list_for_profile(
+        &self,
+        profile_id: &str,
+    ) -> Result<Vec<Cheatsheet>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT id, profile_id, title, markdown_path, updated_at FROM cheatsheet WHERE profile_id = ?1 ORDER BY updated_at DESC",
         )?;
@@ -362,7 +368,10 @@ impl Db {
         Ok(row)
     }
 
-    pub fn transcript_chunks_list_for_session(&self, session_id: &str) -> Result<Vec<TranscriptChunk>, DbError> {
+    pub fn transcript_chunks_list_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<TranscriptChunk>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT id, session_id, speaker, text, start_sec, end_sec, is_partial, created_at
              FROM transcript_chunk WHERE session_id = ?1 ORDER BY start_sec ASC, created_at ASC",
@@ -412,7 +421,10 @@ impl Db {
         Ok(row)
     }
 
-    pub fn detected_questions_list_for_session(&self, session_id: &str) -> Result<Vec<DetectedQuestion>, DbError> {
+    pub fn detected_questions_list_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<DetectedQuestion>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT id, session_id, transcript_chunk_id, normalized_text, question_type, confidence, detection_stage, created_at
              FROM detected_question WHERE session_id = ?1 ORDER BY created_at ASC",
@@ -482,7 +494,10 @@ impl Db {
         collect_rows(rows)
     }
 
-    pub fn ai_responses_list_for_session(&self, session_id: &str) -> Result<Vec<AiResponse>, DbError> {
+    pub fn ai_responses_list_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<AiResponse>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT ar.id, ar.detected_question_id, ar.provider, ar.model, ar.answer_text, ar.advice_text, ar.is_deep_think, ar.prompt_tokens, ar.completion_tokens, ar.estimated_cost_usd, ar.created_at
              FROM ai_response ar
@@ -533,7 +548,10 @@ impl Db {
         Ok(row)
     }
 
-    pub fn cost_events_list_for_session(&self, session_id: &str) -> Result<Vec<CostEvent>, DbError> {
+    pub fn cost_events_list_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<CostEvent>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT id, session_id, provider, model, event_type, amount_usd, created_at
              FROM cost_event WHERE session_id = ?1 ORDER BY created_at ASC",
@@ -559,7 +577,9 @@ impl Db {
     }
 }
 
-fn collect_rows<T>(rows: impl Iterator<Item = Result<T, rusqlite::Error>>) -> Result<Vec<T>, DbError> {
+fn collect_rows<T>(
+    rows: impl Iterator<Item = Result<T, rusqlite::Error>>,
+) -> Result<Vec<T>, DbError> {
     let mut out = Vec::new();
     for r in rows {
         out.push(r?);

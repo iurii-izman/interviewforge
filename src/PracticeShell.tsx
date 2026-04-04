@@ -1,15 +1,59 @@
-import { createSignal, For, onMount, Show } from "solid-js";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { keyboardEventTargetIsEditable } from "./sessionControlsStorage";
+import type {
+  CostStreamEvent,
+  DomainProfileDto,
+  HintStreamEvent,
+  ProfileDto,
+  SessionDto,
+  StatusStreamEvent,
+  TranscriptStreamEvent,
+} from "./contracts";
 import { errorMessage } from "./contracts";
+import HintPanel from "./components/HintPanel";
+import {
+  applyCostEvent,
+  applyHintEvent,
+  applyStatusEvent,
+  formatHintFailureDetail,
+  initialCostState,
+  initialHintBuffers,
+  initialStatusState,
+  type CostUiState,
+  type HintBuffers,
+  type StatusUiState,
+} from "./liveStreamApply";
 import {
   HINT_OUTPUT_CONTRACT_SAMPLE,
   parseHintOutput,
   type ParsedHintOutput,
 } from "./hintOutputParse";
 
+type HintUiPhase = "idle" | "running" | "ready" | "failed";
+
 export default function PracticeShell() {
+  const [error, setError] = createSignal<string | null>(null);
+  const [streamsReady, setStreamsReady] = createSignal(false);
+  const [busy, setBusy] = createSignal(false);
+
+  const [profiles, setProfiles] = createSignal<ProfileDto[]>([]);
+  const [domains, setDomains] = createSignal<DomainProfileDto[]>([]);
+  const [sessions, setSessions] = createSignal<SessionDto[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = createSignal<string | null>(null);
+  const [selectedDomainId, setSelectedDomainId] = createSignal<string | null>(null);
+  const [sessionId, setSessionId] = createSignal<string>("");
+
   const [question, setQuestion] = createSignal("");
-  const [submitted, setSubmitted] = createSignal(false);
+  const [preparedText, setPreparedText] = createSignal<string | null>(null);
+  const [detectedQuestionId, setDetectedQuestionId] = createSignal<string | null>(null);
+
+  const [hint, setHint] = createSignal<HintBuffers>(initialHintBuffers());
+  const [cost, setCost] = createSignal<CostUiState>(initialCostState());
+  const [status, setStatus] = createSignal<StatusUiState>(initialStatusState());
+  const [hintBusy, setHintBusy] = createSignal(false);
+  const [hintUiPhase, setHintUiPhase] = createSignal<HintUiPhase>("idle");
+  const [hintErrorDetail, setHintErrorDetail] = createSignal<string | null>(null);
 
   const [promptNames, setPromptNames] = createSignal<string[]>([]);
   const [selectedPrompt, setSelectedPrompt] = createSignal("");
@@ -20,19 +64,152 @@ export default function PracticeShell() {
   const [rawModelOutput, setRawModelOutput] = createSignal("");
   const [parsed, setParsed] = createSignal<ParsedHintOutput | null>(null);
 
-  onMount(async () => {
-    try {
-      const list = await invoke<string[]>("list_prompt_files");
-      setPromptNames(list);
-      const hint = list.find((n) => n === "hint.md");
-      const first = hint ?? list[0];
-      if (first) {
-        setSelectedPrompt(first);
-        await loadPrompt(first);
-      }
-    } catch (e) {
-      setPromptError(errorMessage(e));
+  let chT: Channel<TranscriptStreamEvent> | undefined;
+  let chH: Channel<HintStreamEvent> | undefined;
+  let chC: Channel<CostStreamEvent> | undefined;
+  let chS: Channel<StatusStreamEvent> | undefined;
+
+  async function loadSessionsForProfile(profileId: string) {
+    const list = await invoke<SessionDto[]>("list_sessions_for_profile", { profileId });
+    setSessions(list);
+    const draft = list.find((s) => s.status === "draft");
+    const pick = draft ?? list[0];
+    if (pick) {
+      setSessionId(pick.id);
+    } else {
+      setSessionId("");
     }
+  }
+
+  async function loadBasics() {
+    try {
+      const [plist, dlist] = await Promise.all([
+        invoke<ProfileDto[]>("list_profiles"),
+        invoke<DomainProfileDto[]>("list_domain_profiles"),
+      ]);
+      setProfiles(plist);
+      setDomains(dlist);
+      if (dlist.length > 0 && !selectedDomainId()) {
+        setSelectedDomainId(dlist[0].id);
+      }
+      if (plist.length === 0) {
+        setSelectedProfileId(null);
+        setSessions([]);
+        setSessionId("");
+        return;
+      }
+      const pid = selectedProfileId() ?? plist[0].id;
+      setSelectedProfileId(pid);
+      await loadSessionsForProfile(pid);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  async function registerChannels() {
+    chT = new Channel<TranscriptStreamEvent>(() => {
+      /* Practice does not render live transcript; ignore STT events. */
+    });
+    chH = new Channel<HintStreamEvent>((msg) => {
+      setHint((prev) => applyHintEvent(prev, msg));
+      if (msg.kind === "hintRunStarted") {
+        setHintUiPhase("running");
+        setHintErrorDetail(null);
+      }
+      if (msg.kind === "hintComplete") {
+        setHintUiPhase("ready");
+      }
+      if (msg.kind === "hintFailed") {
+        setHintUiPhase("failed");
+        setHintErrorDetail(formatHintFailureDetail(msg.code));
+      }
+    });
+    chC = new Channel<CostStreamEvent>((msg) => {
+      setCost((prev) => applyCostEvent(prev, msg));
+    });
+    chS = new Channel<StatusStreamEvent>((msg) => {
+      setStatus((prev) => applyStatusEvent(prev, msg));
+    });
+    await invoke("register_stream_channels", {
+      transcript: chT,
+      hint: chH,
+      cost: chC,
+      status: chS,
+    });
+    setStreamsReady(true);
+  }
+
+  async function wireStreams() {
+    setError(null);
+    setBusy(true);
+    try {
+      await registerChannels();
+    } catch (e) {
+      setError(errorMessage(e));
+      setStreamsReady(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  onMount(() => {
+    void wireStreams();
+    void loadBasics();
+    void (async () => {
+      try {
+        const list = await invoke<string[]>("list_prompt_files");
+        setPromptNames(list);
+        const hint = list.find((n) => n === "hint.md");
+        const first = hint ?? list[0];
+        if (first) {
+          setSelectedPrompt(first);
+          await loadPrompt(first);
+        }
+      } catch (e) {
+        setPromptError(errorMessage(e));
+      }
+    })();
+
+    const onKey = (ev: KeyboardEvent) => {
+      if (keyboardEventTargetIsEditable(ev)) {
+        return;
+      }
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        void practiceEmergencyStop();
+        return;
+      }
+      if (!ev.ctrlKey || !ev.shiftKey || ev.repeat) {
+        return;
+      }
+      const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+      if (key === "d") {
+        ev.preventDefault();
+        if (streamsReady() && sessionId().trim() && question().trim() && !hintBusy()) {
+          void runLlmHint(true);
+        }
+        return;
+      }
+      if (key === "r") {
+        ev.preventDefault();
+        const regenOk =
+          streamsReady() &&
+          sessionId().trim() &&
+          question().trim() &&
+          questionsAligned() &&
+          !hintBusy() &&
+          (hintUiPhase() === "ready" || hintUiPhase() === "failed");
+        if (regenOk) {
+          void runLlmHint(false);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    onCleanup(() => window.removeEventListener("keydown", onKey));
+  });
+
+  onCleanup(() => {
+    void invoke("clear_stream_channels").catch(() => {});
   });
 
   async function loadPrompt(name: string) {
@@ -53,13 +230,154 @@ export default function PracticeShell() {
     }
   }
 
-  function onSubmit(e: Event) {
-    e.preventDefault();
-    if (!question().trim()) {
+  async function onCreateDraft() {
+    const pid = selectedProfileId();
+    const did = selectedDomainId();
+    if (!pid || !did) {
       return;
     }
-    setSubmitted(true);
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await invoke<string>("create_session_draft", {
+        profileId: pid,
+        domainProfileId: did,
+      });
+      await loadSessionsForProfile(pid);
+      setSessionId(id);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  async function registerQuestionOnly() {
+    const sid = sessionId().trim();
+    const q = question().trim();
+    if (!streamsReady() || !sid || !q) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const dq = await invoke<string>("practice_register_typed_question", {
+        sessionId: sid,
+        questionText: q,
+      });
+      setPreparedText(q);
+      setDetectedQuestionId(dq);
+      setHint(initialHintBuffers());
+      setHintUiPhase("idle");
+      setHintErrorDetail(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function questionsAligned() {
+    const p = preparedText();
+    const q = question().trim();
+    return Boolean(p !== null && p === q && detectedQuestionId());
+  }
+
+  async function ensureDetectedQuestionId(): Promise<string | null> {
+    const sid = sessionId().trim();
+    const q = question().trim();
+    if (!sid || !q) {
+      return null;
+    }
+    if (questionsAligned()) {
+      return detectedQuestionId();
+    }
+    const dq = await invoke<string>("practice_register_typed_question", {
+      sessionId: sid,
+      questionText: q,
+    });
+    setPreparedText(q);
+    setDetectedQuestionId(dq);
+    return dq;
+  }
+
+  async function runLlmHint(deepThink: boolean) {
+    const sid = sessionId().trim();
+    if (!streamsReady() || !sid || !question().trim()) {
+      return;
+    }
+    setHintBusy(true);
+    setHintUiPhase("running");
+    setHintErrorDetail(null);
+    setError(null);
+    try {
+      const dq = await ensureDetectedQuestionId();
+      if (!dq) {
+        setHintUiPhase("idle");
+        return;
+      }
+      await invoke("llm_run_hint", {
+        sessionId: sid,
+        detectedQuestionId: dq,
+        deepThink,
+      });
+    } catch (e) {
+      setHintUiPhase("failed");
+      setHintErrorDetail(errorMessage(e));
+      setError(errorMessage(e));
+    } finally {
+      setHintBusy(false);
+    }
+  }
+
+  async function practiceEmergencyStop() {
+    setBusy(true);
+    setError(null);
+    try {
+      await invoke("clear_stream_channels");
+      setStreamsReady(false);
+      chT = undefined;
+      chH = undefined;
+      chC = undefined;
+      chS = undefined;
+      setHint(initialHintBuffers());
+      setHintUiPhase("idle");
+      setHintErrorDetail(null);
+      setHintBusy(false);
+      await registerChannels();
+      setStreamsReady(true);
+    } catch (e) {
+      setError(errorMessage(e));
+      setStreamsReady(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const providerMini = () => {
+    const s = status();
+    if (s.provider && s.model) {
+      return `${s.provider} · ${s.model}`;
+    }
+    return null;
+  };
+
+  const costLine = () => {
+    const t = cost().totalUsd;
+    if (t === null || Number.isNaN(t)) {
+      return "Оценка стоимости сессии: —";
+    }
+    return `Оценка стоимости сессии: $${t.toFixed(4)} ${cost().currency}`;
+  };
+
+  const canRequestHint =
+    streamsReady() && sessionId().trim().length > 0 && question().trim().length > 0;
+
+  const canRegenerate =
+    canRequestHint &&
+    questionsAligned() &&
+    !hintBusy() &&
+    (hintUiPhase() === "ready" || hintUiPhase() === "failed");
 
   function onInsertSample() {
     setRawModelOutput(HINT_OUTPUT_CONTRACT_SAMPLE);
@@ -74,15 +392,187 @@ export default function PracticeShell() {
     <section class="shell shell-practice">
       <h2 class="shell-heading">Практика</h2>
       <p class="shell-lead">
-        Режим без аудио: позже здесь будет запрос к LiteLLM по `practice.md`. Сейчас — загрузка markdown-промптов из
-        `prompts/` и проверка разбора ответа в формате [TYPE] / [ANSWER] / [ADVICE].
+        Режим без аудио: тот же стек <code>hint.md</code> + домен + context builder, что и в Live. Вопрос вводится вручную;
+        поток транскрипта Live не используется. Доступны fast, перегенерация и Deep Think.
+      </p>
+      <p class="practice-hotkey-hint">
+        Горячие клавиши (окно в фокусе, не в поле ввода): <kbd>Esc</kbd> — сброс IPC и подсказки; <kbd>Ctrl+Shift+D</kbd>{" "}
+        — Deep Think; <kbd>Ctrl+Shift+R</kbd> — перегенерация (когда доступна).
       </p>
 
-      <div class="practice-block">
-        <h3 class="shell-sub">Файлы промптов</h3>
-        <p class="settings-muted">
-          Чтение только разрешённых имён; каталог задаётся dev-сборкой или ресурсами Tauri (`docs/prompts-ipc.md`).
+      <Show when={error()}>
+        <p class="banner banner-err" role="alert">
+          {error()}
         </p>
+      </Show>
+
+      <div class="practice-block">
+        <h3 class="shell-sub">Контекст (профиль · домен · сессия)</h3>
+        <p class="settings-muted">
+          Домен сессии задаёт файл вроде <code>behavioral.md</code> вместе с <code>hint.md</code>. Черновик подходит для
+          практики без запуска live STT.
+        </p>
+        <Show
+          when={profiles().length > 0}
+          fallback={<p class="settings-muted">Нет профилей — создайте профиль в разделе «База знаний».</p>}
+        >
+          <div class="practice-row">
+            <label class="field practice-field-inline">
+              <span class="field-label">Профиль</span>
+              <select
+                class="field-input"
+                value={selectedProfileId() ?? ""}
+                onChange={(ev) => {
+                  const v = ev.currentTarget.value || null;
+                  setSelectedProfileId(v);
+                  setPreparedText(null);
+                  setDetectedQuestionId(null);
+                  setHint(initialHintBuffers());
+                  setHintUiPhase("idle");
+                  if (v) {
+                    void loadSessionsForProfile(v).catch((err) => setError(errorMessage(err)));
+                  }
+                }}
+              >
+                <For each={profiles()}>
+                  {(p) => <option value={p.id}>{p.name}</option>}
+                </For>
+              </select>
+            </label>
+            <label class="field practice-field-inline">
+              <span class="field-label">Домен (новый черновик)</span>
+              <select
+                class="field-input"
+                value={selectedDomainId() ?? ""}
+                onChange={(ev) => setSelectedDomainId(ev.currentTarget.value || null)}
+              >
+                <For each={domains()}>
+                  {(d) => (
+                    <option value={d.id}>
+                      {d.name}
+                      {d.isBuiltin ? "" : " *"}
+                    </option>
+                  )}
+                </For>
+              </select>
+            </label>
+          </div>
+          <div class="practice-row">
+            <label class="field practice-field-inline practice-field-grow">
+              <span class="field-label">Сессия</span>
+              <Show
+                when={sessions().length > 0}
+                fallback={<span class="settings-muted">Нет сессий у профиля</span>}
+              >
+                <select
+                  class="field-input"
+                  value={sessionId()}
+                  onChange={(ev) => {
+                    setSessionId(ev.currentTarget.value);
+                    setPreparedText(null);
+                    setDetectedQuestionId(null);
+                    setHint(initialHintBuffers());
+                    setHintUiPhase("idle");
+                  }}
+                >
+                  <For each={sessions()}>
+                    {(s) => (
+                      <option value={s.id}>
+                        {s.id.slice(0, 8)}… · {s.status}
+                      </option>
+                    )}
+                  </For>
+                </select>
+              </Show>
+            </label>
+            <button
+              type="button"
+              class="shell-btn-add"
+              disabled={!selectedProfileId() || !selectedDomainId() || busy()}
+              onClick={() => void onCreateDraft()}
+            >
+              Новый черновик
+            </button>
+          </div>
+        </Show>
+      </div>
+
+      <div class="practice-block">
+        <h3 class="shell-sub">Вопрос</h3>
+        <label class="field">
+          <span class="field-label">Текст вопроса (как у интервьюера)</span>
+          <textarea
+            class="field-input shell-textarea"
+            rows={4}
+            value={question()}
+            onInput={(ev) => setQuestion(ev.currentTarget.value)}
+            placeholder="Например: Расскажите о случае, когда вы не успели в срок."
+          />
+        </label>
+        <div class="practice-row">
+          <button
+            type="button"
+            class="shell-btn-add"
+            disabled={!canRequestHint || busy() || hintBusy()}
+            onClick={() => void registerQuestionOnly()}
+          >
+            Зафиксировать вопрос
+          </button>
+          <span class="settings-muted">
+            {questionsAligned()
+              ? "Вопрос зафиксирован для перегенерации и Deep Think."
+              : "Перед перегенерацией зафиксируйте вопрос или запустите fast — вопрос будет записан в сессию."}
+          </span>
+        </div>
+      </div>
+
+      <Show when={busy() && !streamsReady()}>
+        <p class="settings-muted" role="status">
+          Подключение каналов…
+        </p>
+      </Show>
+
+      <HintPanel
+        surface="practice"
+        typeLabel={null}
+        answer={hint().answer}
+        advice={hint().advice}
+        providerLabel={providerMini()}
+        hintPhase={hintUiPhase()}
+        hintError={hintErrorDetail()}
+        canRequestHint={canRequestHint}
+        canRegenerate={canRegenerate}
+        hintBusy={hintBusy()}
+        onFastHint={() => void runLlmHint(false)}
+        onRegenerate={() => void runLlmHint(false)}
+        onDeepThink={() => void runLlmHint(true)}
+      />
+
+      <div class="practice-row practice-emergency-row">
+        <button
+          type="button"
+          class="btn-danger"
+          disabled={busy()}
+          onClick={() => void practiceEmergencyStop()}
+          title="Сбрасывает IPC-каналы подсказки и переподключает их (прерывает зависший поток в UI). Esc."
+        >
+          Аварийная остановка (сброс каналов)
+        </button>
+      </div>
+
+      <footer class="practice-llm-footer" aria-label="Статус LiteLLM и стоимость">
+        <div class="practice-llm-footer-row">
+          <span class={`status-dot ${status().phase === "thinking" ? "status-dot-think" : "status-dot-listen"}`} />
+          <span class="settings-muted">
+            Фаза: {status().phase}
+            {status().detail ? ` · ${status().detail}` : ""}
+          </span>
+        </div>
+        <p class="settings-muted practice-cost-line">{costLine()}</p>
+      </footer>
+
+      <div class="practice-block">
+        <h3 class="shell-sub">Файлы промптов (просмотр)</h3>
         <Show when={promptError()}>
           <p class="banner banner-err" role="alert">
             {promptError()}
@@ -115,32 +605,10 @@ export default function PracticeShell() {
         </Show>
       </div>
 
-      <form class="practice-form" onSubmit={onSubmit}>
-        <label class="field">
-          <span class="field-label">Ваш вопрос (как у интервьюера)</span>
-          <textarea
-            class="field-input shell-textarea"
-            rows={3}
-            value={question()}
-            onInput={(ev) => setQuestion(ev.currentTarget.value)}
-            placeholder="Например: Расскажите о случае, когда вы не успели в срок."
-          />
-        </label>
-        <button type="submit" class="btn-primary">
-          Отправить (заглушка, без сети)
-        </button>
-      </form>
-
-      <Show when={submitted()}>
-        <p class="settings-muted" role="status">
-          Вопрос сохранён локально в форме; ответ модели на этой вехе не запрашивается.
-        </p>
-      </Show>
-
       <div class="practice-block">
         <h3 class="shell-sub">Проверка парсера вывода</h3>
         <p class="settings-muted">
-          Вставьте сырой текст ответа модели или подставьте эталон из фикстуры `fixtures/expected/hint-parse/valid-full.txt`.
+          Локальная проверка контракта [TYPE] / [ANSWER] / [ADVICE] на произвольном тексте (без вызова модели).
         </p>
         <div class="practice-row">
           <button type="button" class="shell-btn-add" onClick={onInsertSample}>
@@ -154,7 +622,7 @@ export default function PracticeShell() {
           <span class="field-label">Сырой вывод модели</span>
           <textarea
             class="field-input shell-textarea practice-raw"
-            rows={10}
+            rows={8}
             value={rawModelOutput()}
             onInput={(ev) => setRawModelOutput(ev.currentTarget.value)}
           />

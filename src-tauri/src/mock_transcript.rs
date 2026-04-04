@@ -162,14 +162,7 @@ fn emit_partial_final(
         prompts_dir: prompts_dir.to_path_buf(),
     };
     if let Err(e) = crate::question_detector::on_final_chunk(
-        db,
-        t,
-        c,
-        session_id,
-        chunk_id,
-        final_text,
-        speaker,
-        &stage_c,
+        db, t, c, session_id, chunk_id, final_text, speaker, &stage_c,
     ) {
         eprintln!("mock transcript: question detector: {e}");
     }
@@ -335,10 +328,7 @@ pub fn mock_transcript_engine_start(
     mock: State<'_, MockTranscriptState>,
     session_id: String,
 ) -> Result<(), String> {
-    let prompts_dir = app
-        .state::<PromptsRoot>()
-        .0
-        .clone();
+    let prompts_dir = app.state::<PromptsRoot>().0.clone();
     let sid = session_id.trim().to_string();
     if sid.is_empty() {
         return Err("Укажите id сессии.".into());
@@ -351,7 +341,10 @@ pub fn mock_transcript_engine_start(
     }
 
     {
-        let g = mock.running.lock().map_err(|_| "mock state lock poisoned".to_string())?;
+        let g = mock
+            .running
+            .lock()
+            .map_err(|_| "mock state lock poisoned".to_string())?;
         if *g {
             return Err("Mock-транскрипт уже запущен.".into());
         }
@@ -368,7 +361,9 @@ pub fn mock_transcript_engine_start(
     }
 
     let snapshot = {
-        let g = hub.lock().map_err(|_| "stream hub lock poisoned".to_string())?;
+        let g = hub
+            .lock()
+            .map_err(|_| "stream hub lock poisoned".to_string())?;
         MockSnapshot {
             t: g.transcript.clone(),
             s: g.status.clone(),
@@ -386,7 +381,10 @@ pub fn mock_transcript_engine_start(
     let c = snapshot.c;
 
     {
-        let mut g = mock.running.lock().map_err(|_| "mock state lock poisoned".to_string())?;
+        let mut g = mock
+            .running
+            .lock()
+            .map_err(|_| "mock state lock poisoned".to_string())?;
         if *g {
             return Err("Mock-транскрипт уже запущен.".into());
         }

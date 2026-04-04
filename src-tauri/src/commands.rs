@@ -120,9 +120,7 @@ fn map_cred_err(_e: credentials::CredentialError) -> UiError {
 
 #[tauri::command(rename_all = "camelCase")]
 pub fn load_app_settings() -> Result<AppSettingsDto, UiError> {
-    settings::load()
-        .map(Into::into)
-        .map_err(map_settings_err)
+    settings::load().map(Into::into).map_err(map_settings_err)
 }
 
 #[tauri::command(rename_all = "camelCase")]

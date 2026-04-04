@@ -118,6 +118,30 @@ export function applyHintEvent(prev: HintBuffers, ev: HintStreamEvent): HintBuff
   }
 }
 
+/** User-visible text for `hintFailed.code` from the LiteLLM reliability layer. */
+export function formatHintFailureDetail(code: string): string {
+  switch (code) {
+    case "LITELLM_INVALID_CREDENTIALS":
+      return "Ключ или URL LiteLLM отклонены (401/403). Проверьте настройки.";
+    case "LITELLM_RATE_LIMITED":
+      return "Лимит запросов LiteLLM (429). Подождите и повторите.";
+    case "LITELLM_TIMEOUT":
+      return "Тайм-аут LiteLLM. Проверьте сеть.";
+    case "LITELLM_CIRCUIT_OPEN":
+      return "LiteLLM временно заблокирован после ошибок. Подождите ~1 мин.";
+    case "LITELLM_EMPTY_RESPONSE":
+      return "Модель вернула пустой ответ.";
+    case "LITELLM_BAD_RESPONSE":
+      return "Некорректный ответ LiteLLM (JSON).";
+    case "LITELLM_TRANSPORT":
+    case "LITELLM_HTTP_ERROR":
+    case "LITELLM_REQUEST_FAILED":
+      return "Запрос к LiteLLM не выполнен (сеть, модель или ключ).";
+    default:
+      return code;
+  }
+}
+
 export function applyCostEvent(prev: CostUiState, ev: CostStreamEvent): CostUiState {
   if (ev.kind === "sessionTotal") {
     return {

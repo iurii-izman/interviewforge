@@ -4,18 +4,15 @@ Windows-first, local-first Tauri 2 desktop app for live interview support, pract
 
 ## Status
 
-Milestones 1–8 are already partially or fully in place:
+MVP milestones through **17** are reflected in `docs/tasks.md` (core flows: Live, Practice, Review, settings, reliability, polish).
 
-- Tauri 2 + Solid + TypeScript + pnpm scaffold
-- settings UI and Windows credential storage
-- SQLite schema and repository layer
-- typed IPC/data DTO contracts
-- streaming foundation with Tauri channels
-- prompt loading and hint parser contract
-- mock transcript engine
-- Deepgram streaming foundation
+Quick compile/test gate:
 
-Current source of truth for progress: `docs/tasks.md`.
+```bash
+pnpm smoke
+```
+
+Manual critical paths: [`docs/smoke-checks.md`](docs/smoke-checks.md).
 
 ### Где лежат настройки
 
@@ -35,7 +32,7 @@ Current source of truth for progress: `docs/tasks.md`.
 
 - Tauri 2, Rust backend
 - Solid.js + TypeScript + Vite
-- SQLite, LiteLLM, Deepgram (later milestones)
+- SQLite, LiteLLM, Deepgram
 
 ## Prerequisites
 
@@ -66,6 +63,7 @@ The Vite dev server uses port **1420** (see `vite.config.ts`).
 - [Tasks](docs/tasks.md)
 - [Copy sheet](docs/copy-sheet.md)
 - [Benchmarks](docs/benchmarks.md)
+- [Smoke checks](docs/smoke-checks.md)
 - [Promptfoo](docs/promptfoo.md)
 - [Langfuse](docs/langfuse.md)
 - [Sentry](docs/sentry.md)

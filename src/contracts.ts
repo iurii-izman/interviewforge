@@ -96,6 +96,61 @@ export type CreateSessionDraftDto = {
   domainProfileId: string;
 };
 
+/** Review / export (Milestone 14) — mirrors `ipc_data` + `review_commands`. */
+export type TranscriptChunkReviewDto = {
+  id: string;
+  speaker: string;
+  text: string;
+  startSec: number;
+  endSec: number;
+  isPartial: boolean;
+  createdAt: string;
+};
+
+export type AiResponseReviewDto = {
+  id: string;
+  detectedQuestionId: string;
+  provider: string;
+  model: string;
+  answerText: string;
+  adviceText: string;
+  isDeepThink: boolean;
+  promptTokens: number;
+  completionTokens: number;
+  estimatedCostUsd: number;
+  createdAt: string;
+};
+
+export type DetectedQuestionReviewDto = {
+  id: string;
+  transcriptChunkId: string;
+  normalizedText: string;
+  questionType: string;
+  confidence: number;
+  detectionStage: string;
+  createdAt: string;
+  responses: AiResponseReviewDto[];
+};
+
+export type CostEventReviewDto = {
+  id: string;
+  provider: string;
+  model: string;
+  eventType: string;
+  amountUsd: number;
+  createdAt: string;
+};
+
+export type ReviewBundleDto = {
+  session: SessionDto;
+  profileName: string;
+  domainName: string;
+  transcript: TranscriptChunkReviewDto[];
+  questions: DetectedQuestionReviewDto[];
+  costEvents: CostEventReviewDto[];
+  costTotalUsd: number;
+};
+
 /** Mirrors `stream_events.rs` — internally tagged by `kind` (camelCase). */
 export type TranscriptStreamEvent =
   | {
@@ -135,6 +190,7 @@ export type HintStreamEvent =
       hintId: string;
       isDeepThink: boolean;
     }
+  /** `code`: LITELLM_* from backend (credentials, rate limit, timeout, circuit, etc.). */
   | { kind: "hintFailed"; sessionId: string; hintId: string; code: string }
   | { kind: "answerDelta"; sessionId: string; hintId: string; delta: string }
   | { kind: "adviceDelta"; sessionId: string; hintId: string; delta: string }

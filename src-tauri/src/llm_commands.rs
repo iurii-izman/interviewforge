@@ -10,10 +10,10 @@ use uuid::Uuid;
 use crate::context_builder;
 use crate::db::{Db, NewAiResponse, NewCostEvent, SessionStatus};
 use crate::litellm::{
-    post_chat_completion, split_hint_sections, ChatCompletionResult, ChatMessage,
+    post_chat_completion, split_hint_sections, ChatCompletionResult, ChatMessage, LlmHttpError,
     LlmRoutingSnapshot, PROVIDER_LITELLM,
 };
-use crate::observability::{on_llm_completed, LlmObservation};
+use crate::observability::{on_llm_completed, on_llm_transport_failure, LlmObservation};
 use crate::prompt_paths::PromptsRoot;
 use crate::stream_events::{CostStreamEvent, HintStreamEvent, StatusStreamEvent};
 use crate::stream_hub::SharedStreamHub;
@@ -36,10 +36,44 @@ fn prompt_basename(logical_path: &str) -> String {
 }
 
 fn load_prompt_file(prompts_dir: &std::path::Path, basename: &str) -> Result<String, String> {
-    if basename.is_empty() || basename.contains("..") || basename.contains('/') || basename.contains('\\') {
+    if basename.is_empty()
+        || basename.contains("..")
+        || basename.contains('/')
+        || basename.contains('\\')
+    {
         return Err("Некорректное имя файла промпта.".into());
     }
     fs::read_to_string(prompts_dir.join(basename)).map_err(|e| e.to_string())
+}
+
+fn hint_failure_code(e: &LlmHttpError) -> &'static str {
+    match e {
+        LlmHttpError::CircuitOpen => "LITELLM_CIRCUIT_OPEN",
+        LlmHttpError::InvalidCredentials(_) => "LITELLM_INVALID_CREDENTIALS",
+        LlmHttpError::RateLimited(_) => "LITELLM_RATE_LIMITED",
+        LlmHttpError::Timeout => "LITELLM_TIMEOUT",
+        LlmHttpError::EmptyContent => "LITELLM_EMPTY_RESPONSE",
+        LlmHttpError::Json(_) => "LITELLM_BAD_RESPONSE",
+        LlmHttpError::HttpStatus { .. } => "LITELLM_HTTP_ERROR",
+        LlmHttpError::Transport(_) => "LITELLM_TRANSPORT",
+    }
+}
+
+fn hint_failure_user_message(e: &LlmHttpError) -> String {
+    match e {
+        LlmHttpError::CircuitOpen => {
+            "Сервис подсказок временно остановлен после серии ошибок; подождите ~1 мин.".into()
+        }
+        LlmHttpError::InvalidCredentials(_) => {
+            "LiteLLM отклонил ключ или доступ (401/403).".into()
+        }
+        LlmHttpError::RateLimited(_) => "Превышен лимит запросов LiteLLM (429).".into(),
+        LlmHttpError::Timeout => "Тайм-аут ответа LiteLLM.".into(),
+        LlmHttpError::EmptyContent => "Модель вернула пустой текст.".into(),
+        LlmHttpError::Json(_) => "Некорректный ответ LiteLLM (JSON).".into(),
+        LlmHttpError::HttpStatus { status } => format!("Ошибка LiteLLM (HTTP {status})."),
+        LlmHttpError::Transport(_) => "Сеть или транспорт до LiteLLM недоступны.".into(),
+    }
 }
 
 fn strip_section_header(body: &str, header: &str) -> String {
@@ -148,8 +182,15 @@ fn run_hint_core(
         .session_get(sid)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "Сессия не найдена.".to_string())?;
-    if session.status != SessionStatus::Live && session.status != SessionStatus::Paused {
-        return Err("Сессия должна быть live или paused.".into());
+    let hint_ok = matches!(
+        session.status,
+        SessionStatus::Live | SessionStatus::Paused | SessionStatus::Draft
+    );
+    if !hint_ok {
+        return Err(
+            "Подсказка доступна для черновика, live или paused; завершённая сессия не подходит."
+                .into(),
+        );
     }
 
     let dq = db
@@ -171,18 +212,18 @@ fn run_hint_core(
         format!("(файл домена «{domain_basename}» не прочитан — проверьте prompts/)")
     });
 
-    let context_builder::AssembledUserContext { text: user, .. } = context_builder::build_hint_user_context(
-        db,
-        &session,
-        dqid,
-        &dq.normalized_text,
-        params.deep_think,
-    )
-    .map_err(|e| e.to_string())?;
+    let context_builder::AssembledUserContext { text: user, .. } =
+        context_builder::build_hint_user_context(
+            db,
+            &session,
+            dqid,
+            &dq.normalized_text,
+            params.deep_think,
+        )
+        .map_err(|e| e.to_string())?;
 
-    let system = format!(
-        "{domain_body}\n\n---\nИнструкции live-подсказки (hint.md):\n{hint_template}"
-    );
+    let system =
+        format!("{domain_body}\n\n---\nИнструкции live-подсказки (hint.md):\n{hint_template}");
 
     let model = if params.deep_think {
         &snapshot.deep_think_model
@@ -246,18 +287,35 @@ fn run_hint_core(
     } = match completion {
         Ok(r) => r,
         Err(e) => {
+            let path = if params.deep_think {
+                "hint_deep"
+            } else {
+                "hint_fast"
+            };
+            on_llm_transport_failure(e.observability_kind(), Some(path));
+            let code = hint_failure_code(&e);
             let _ = h.send(HintStreamEvent::HintFailed {
                 session_id: sid.into(),
                 hint_id: hint_id.clone(),
-                code: "LITELLM_REQUEST_FAILED".into(),
+                code: code.into(),
             });
+            let status_detail = match &e {
+                LlmHttpError::CircuitOpen => "litellm circuit open".to_string(),
+                LlmHttpError::InvalidCredentials(_) => "litellm invalid credentials".to_string(),
+                LlmHttpError::RateLimited(_) => "litellm rate limited".to_string(),
+                LlmHttpError::Timeout => "litellm timeout".to_string(),
+                LlmHttpError::EmptyContent => "litellm empty response".to_string(),
+                LlmHttpError::Json(_) => "litellm bad json".to_string(),
+                LlmHttpError::HttpStatus { status } => format!("litellm http {status}"),
+                LlmHttpError::Transport(_) => "litellm transport".to_string(),
+            };
             let _ = s.send(StatusStreamEvent::Phase {
                 phase: "listening".into(),
-                detail: Some("hint request failed".into()),
+                detail: Some(status_detail.into()),
                 provider: Some(PROVIDER_LITELLM.into()),
                 model: Some(model.clone()),
             });
-            return Err(format!("LiteLLM: {e}"));
+            return Err(hint_failure_user_message(&e));
         }
     };
 
@@ -356,11 +414,5 @@ pub fn llm_run_hint(
         .clone();
 
     let db = db.lock().map_err(|_| "db lock poisoned".to_string())?;
-    run_hint_core(
-        &db,
-        &prompts.0,
-        &snapshot,
-        &hub_snapshot,
-        &params,
-    )
+    run_hint_core(&db, &prompts.0, &snapshot, &hub_snapshot, &params)
 }

@@ -22,11 +22,12 @@ pub enum StageAResult {
 const MIN_CHARS_FOR_QUESTION: usize = 10;
 
 fn is_filler_only(lower: &str) -> bool {
-    let t = lower.trim().trim_matches(|c: char| c == '.' || c == ',' || c == '…');
+    let t = lower
+        .trim()
+        .trim_matches(|c: char| c == '.' || c == ',' || c == '…');
     matches!(
         t,
-        "ну"
-            | "ага"
+        "ну" | "ага"
             | "угу"
             | "ок"
             | "окей"
@@ -309,51 +310,49 @@ pub fn on_final_chunk<C: StageCClassifier + ?Sized>(
         StageAResult::Ambiguous => match stage_b(text, &ctx) {
             StageBResult::Question(s) => (s, "B"),
             StageBResult::NotQuestion(_) => return Ok(()),
-            StageBResult::StillAmbiguous(_s) => {
-                match classifier.classify(session_id, &ctx, text) {
-                    None => return Ok(()),
-                    Some((outcome, meta)) => {
-                        let _ = db.cost_event_insert(NewCostEvent {
+            StageBResult::StillAmbiguous(_s) => match classifier.classify(session_id, &ctx, text) {
+                None => return Ok(()),
+                Some((outcome, meta)) => {
+                    let _ = db.cost_event_insert(NewCostEvent {
+                        session_id: session_id.into(),
+                        provider: meta.provider.clone(),
+                        model: meta.model.clone(),
+                        event_type: "llm_classifier".into(),
+                        amount_usd: meta.estimated_cost_usd,
+                    });
+                    if let Some(ch) = cost_tx {
+                        let total = db
+                            .cost_events_sum_usd_for_session(session_id)
+                            .unwrap_or(0.0);
+                        let _ = ch.send(CostStreamEvent::LineItem {
                             session_id: session_id.into(),
+                            amount_usd: meta.estimated_cost_usd,
+                            event_type: "llm_classifier".into(),
                             provider: meta.provider.clone(),
                             model: meta.model.clone(),
-                            event_type: "llm_classifier".into(),
-                            amount_usd: meta.estimated_cost_usd,
                         });
-                        if let Some(ch) = cost_tx {
-                            let total = db
-                                .cost_events_sum_usd_for_session(session_id)
-                                .unwrap_or(0.0);
-                            let _ = ch.send(CostStreamEvent::LineItem {
-                                session_id: session_id.into(),
-                                amount_usd: meta.estimated_cost_usd,
-                                event_type: "llm_classifier".into(),
-                                provider: meta.provider.clone(),
-                                model: meta.model.clone(),
-                            });
-                            let _ = ch.send(CostStreamEvent::SessionTotal {
-                                session_id: session_id.into(),
-                                total_usd: total,
-                                currency: "USD".into(),
-                            });
-                        }
-                        on_llm_completed(&LlmObservation {
-                            path_type: "classifier",
+                        let _ = ch.send(CostStreamEvent::SessionTotal {
                             session_id: session_id.into(),
-                            detected_question_id: None,
-                            provider: meta.provider,
-                            model: meta.model,
-                            prompt_tokens: meta.prompt_tokens,
-                            completion_tokens: meta.completion_tokens,
-                            estimated_cost_usd: meta.estimated_cost_usd,
+                            total_usd: total,
+                            currency: "USD".into(),
                         });
-                        match outcome {
-                            StageCOutcome::Question(c) => (c, "C"),
-                            StageCOutcome::NotQuestion(_) => return Ok(()),
-                        }
+                    }
+                    on_llm_completed(&LlmObservation {
+                        path_type: "classifier",
+                        session_id: session_id.into(),
+                        detected_question_id: None,
+                        provider: meta.provider,
+                        model: meta.model,
+                        prompt_tokens: meta.prompt_tokens,
+                        completion_tokens: meta.completion_tokens,
+                        estimated_cost_usd: meta.estimated_cost_usd,
+                    });
+                    match outcome {
+                        StageCOutcome::Question(c) => (c, "C"),
+                        StageCOutcome::NotQuestion(_) => return Ok(()),
                     }
                 }
-            }
+            },
         },
     };
 
@@ -411,7 +410,10 @@ mod tests {
     #[test]
     fn stage_b_question_with_context() {
         let ctx = vec!["Долгое вступление интервьюера ".repeat(15)];
-        let r = stage_b("Как вы расставляли приоритеты, когда сроки сдвигались", &ctx);
+        let r = stage_b(
+            "Как вы расставляли приоритеты, когда сроки сдвигались",
+            &ctx,
+        );
         assert!(matches!(r, StageBResult::Question(_)));
     }
 

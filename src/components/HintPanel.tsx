@@ -9,6 +9,8 @@ export default function HintPanel(props: {
   providerLabel: string | null;
   hintPhase: LiveHintPhase;
   hintError: string | null;
+  /** Live uses transcript-driven hints; practice uses typed questions (copy + placeholders). */
+  surface?: "live" | "practice";
   canRequestHint?: boolean;
   canRegenerate?: boolean;
   hintBusy?: boolean;
@@ -16,6 +18,7 @@ export default function HintPanel(props: {
   onRegenerate?: () => void;
   onDeepThink?: () => void;
 }) {
+  const surface = () => props.surface ?? "live";
   const phaseNote = () => {
     if (props.hintBusy || props.hintPhase === "running") {
       return "Запрос к LiteLLM… (ответ появится по частям)";
@@ -24,7 +27,9 @@ export default function HintPanel(props: {
       return props.hintError;
     }
     if (props.hintPhase === "ready") {
-      return "Подсказка готова. Можно перегенерировать или запросить Deep Think.";
+      return surface() === "practice"
+        ? "Подсказка готова. Можно перегенерировать или запросить Deep Think для того же зафиксированного вопроса."
+        : "Подсказка готова. Можно перегенерировать или запросить Deep Think.";
     }
     return null;
   };
@@ -71,7 +76,9 @@ export default function HintPanel(props: {
               <p class="live-placeholder">
                 {props.hintBusy || props.hintPhase === "running"
                   ? "Ожидание ответа модели…"
-                  : "Ответ появится после fast-подсказки или авто-подсказки."}
+                  : surface() === "practice"
+                    ? "Ответ появится после запроса fast-подсказки (режим практики, без live-транскрипта)."
+                    : "Ответ появится после fast-подсказки или авто-подсказки."}
               </p>
             }
           >
@@ -98,7 +105,9 @@ export default function HintPanel(props: {
         when={props.onFastHint && props.onDeepThink}
         fallback={
           <p class="hint-actions-note">
-            Запустите mock или Deepgram и дождитесь маркера вопроса — затем можно запросить подсказку (нужен LiteLLM).
+            {surface() === "practice"
+              ? "Укажите сессию и текст вопроса, затем запросите подсказку (нужен LiteLLM)."
+              : "Запустите mock или Deepgram и дождитесь маркера вопроса — затем можно запросить подсказку (нужен LiteLLM)."}
           </p>
         }
       >
@@ -133,8 +142,9 @@ export default function HintPanel(props: {
           </button>
         </div>
         <p class="hint-actions-note">
-          Провайдер, модель и оценка стоимости — внизу экрана. Текст уходит в выбранный вами LiteLLM; данные хранятся
-          локально, ключи — в хранилище Windows.
+          {surface() === "practice"
+            ? "Поток транскрипта Live не используется. Профиль, домен и сессия задают тот же контекст, что и в live; ответ в формате [TYPE] / [ANSWER] / [ADVICE]."
+            : "Провайдер, модель и оценка стоимости — внизу экрана. Текст уходит в выбранный вами LiteLLM; данные хранятся локально, ключи — в хранилище Windows."}
         </p>
       </Show>
     </section>

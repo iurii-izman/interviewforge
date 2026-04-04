@@ -147,7 +147,10 @@ mod win {
         ))
     }
 
-    pub fn run_loopback(audio_tx: UnboundedSender<Vec<u8>>, cancel: Arc<AtomicBool>) -> Result<(), String> {
+    pub fn run_loopback(
+        audio_tx: UnboundedSender<Vec<u8>>,
+        cancel: Arc<AtomicBool>,
+    ) -> Result<(), String> {
         com_init().map_err(|e| format!("COM: {e}"))?;
 
         let result = (|| -> Result<(), String> {
@@ -208,18 +211,11 @@ mod win {
                     let mut frames: u32 = 0;
                     let mut flags: u32 = 0;
                     capture
-                        .GetBuffer(
-                            &mut data_ptr,
-                            &mut frames,
-                            &mut flags,
-                            None,
-                            None,
-                        )
+                        .GetBuffer(&mut data_ptr, &mut frames, &mut flags, None, None)
                         .map_err(|e| format!("GetBuffer: {e}"))?;
 
                     if frames > 0 {
-                        let silent =
-                            (flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0;
+                        let silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0;
                         if silent {
                             resampler.push_silent_frames(frames);
                         } else if !data_ptr.is_null() {

@@ -57,9 +57,8 @@ pub enum SettingsError {
 }
 
 pub fn settings_path() -> Result<PathBuf, SettingsError> {
-    let base = dirs::config_dir().ok_or_else(|| {
-        std::io::Error::new(ErrorKind::NotFound, "config_dir_unavailable")
-    })?;
+    let base = dirs::config_dir()
+        .ok_or_else(|| std::io::Error::new(ErrorKind::NotFound, "config_dir_unavailable"))?;
     Ok(base.join(SERVICE_DIR).join(SETTINGS_FILE))
 }
 

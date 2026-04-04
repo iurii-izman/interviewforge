@@ -43,3 +43,4 @@
 
 - [ ] setup phase complete
 - [ ] safe to begin repository bootstrap in Cursor
+- [ ] optional: `pnpm smoke` passes (see `docs/smoke-checks.md`)
