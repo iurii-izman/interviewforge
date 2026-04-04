@@ -368,7 +368,7 @@ export default function KnowledgeShell() {
           <div class="shell-col">
             <h3 class="shell-sub">Профили</h3>
             <div class="shell-row">
-              <button type="button" class="btn-primary" onClick={onCreateProfile}>
+              <button data-testid="knowledge-create-profile" type="button" class="btn-primary" onClick={onCreateProfile}>
                 Новый профиль
               </button>
             </div>
@@ -378,6 +378,7 @@ export default function KnowledgeShell() {
                   <li>
                     <button
                       type="button"
+                      data-testid={`knowledge-profile-select-${p.id}`}
                       class={`shell-list-btn ${selectedProfileId() === p.id ? "is-active" : ""}`}
                       onClick={() => onSelectProfile(p.id)}
                     >
@@ -404,8 +405,8 @@ export default function KnowledgeShell() {
               when={selectedProfileId()}
               fallback={<p class="settings-muted">Выберите профиль.</p>}
             >
-              <div class="shell-row">
-                <button type="button" class="shell-btn-add" onClick={onCreateStory}>
+            <div class="shell-row">
+                <button data-testid="knowledge-create-story" type="button" class="shell-btn-add" onClick={onCreateStory}>
                   Добавить карточку
                 </button>
               </div>
@@ -414,7 +415,8 @@ export default function KnowledgeShell() {
                   {(s) => (
                     <li>
                       <button
-                        type="button"
+                      type="button"
+                        data-testid={`knowledge-story-select-${s.id}`}
                         class={`shell-list-btn ${storySel() === s.id ? "is-active" : ""}`}
                         onClick={() => setStorySel(s.id)}
                       >
@@ -439,7 +441,7 @@ export default function KnowledgeShell() {
               fallback={<p class="settings-muted">Выберите профиль.</p>}
             >
               <div class="shell-row">
-                <button type="button" class="shell-btn-add" onClick={onCreateSheet}>
+                <button data-testid="knowledge-create-sheet" type="button" class="shell-btn-add" onClick={onCreateSheet}>
                   Добавить шпаргалку
                 </button>
               </div>
@@ -448,7 +450,8 @@ export default function KnowledgeShell() {
                   {(s) => (
                     <li>
                       <button
-                        type="button"
+                      type="button"
+                        data-testid={`knowledge-sheet-select-${s.id}`}
                         class={`shell-list-btn ${sheetSel() === s.id ? "is-active" : ""}`}
                         onClick={() => setSheetSel(s.id)}
                       >
@@ -521,6 +524,7 @@ export default function KnowledgeShell() {
             <label class="field">
               <span class="field-label">Домен для сессии</span>
               <select
+                data-testid="knowledge-draft-domain"
                 class="field-input"
                 value={draftDomainId()}
                 onChange={(ev) => setDraftDomainId(ev.currentTarget.value)}
@@ -530,7 +534,7 @@ export default function KnowledgeShell() {
                 </For>
               </select>
             </label>
-            <button type="button" class="btn-primary" onClick={onCreateSessionDraft}>
+            <button data-testid="knowledge-create-draft" type="button" class="btn-primary" onClick={onCreateSessionDraft}>
               Создать черновик (draft)
             </button>
             <h4 class="shell-h4">Сессии профиля</h4>
@@ -590,7 +594,7 @@ function ProfileEditor(props: {
     >
       <label class="field">
         <span class="field-label">Имя</span>
-        <input class="field-input" value={name()} onInput={(ev) => setName(ev.currentTarget.value)} />
+        <input data-testid="knowledge-profile-name" class="field-input" value={name()} onInput={(ev) => setName(ev.currentTarget.value)} />
       </label>
       <label class="field">
         <span class="field-label">Резюме (кратко)</span>
@@ -629,10 +633,10 @@ function ProfileEditor(props: {
         </select>
       </label>
       <div class="shell-row">
-        <button type="submit" class="btn-primary">
+        <button data-testid="knowledge-save-profile" type="submit" class="btn-primary">
           Сохранить профиль
         </button>
-        <button type="button" class="btn-secondary" onClick={props.onDelete}>
+        <button data-testid="knowledge-delete-profile" type="button" class="btn-secondary" onClick={props.onDelete}>
           Удалить профиль
         </button>
       </div>
@@ -683,7 +687,7 @@ function StoryEditor(props: {
     >
       <label class="field">
         <span class="field-label">Заголовок</span>
-        <input class="field-input" value={title()} onInput={(ev) => setTitle(ev.currentTarget.value)} />
+        <input data-testid="knowledge-story-title" class="field-input" value={title()} onInput={(ev) => setTitle(ev.currentTarget.value)} />
       </label>
       <label class="field">
         <span class="field-label">Situation</span>
@@ -735,10 +739,10 @@ function StoryEditor(props: {
         />
       </label>
       <div class="shell-row">
-        <button type="submit" class="btn-primary">
+        <button data-testid="knowledge-save-story" type="submit" class="btn-primary">
           Сохранить карточку
         </button>
-        <button type="button" class="btn-secondary" onClick={props.onDelete}>
+        <button data-testid="knowledge-delete-story" type="button" class="btn-secondary" onClick={props.onDelete}>
           Удалить
         </button>
       </div>
@@ -774,7 +778,7 @@ function SheetEditor(props: {
     >
       <label class="field">
         <span class="field-label">Название</span>
-        <input class="field-input" value={title()} onInput={(ev) => setTitle(ev.currentTarget.value)} />
+        <input data-testid="knowledge-sheet-title" class="field-input" value={title()} onInput={(ev) => setTitle(ev.currentTarget.value)} />
       </label>
       <label class="field">
         <span class="field-label">Путь к markdown</span>
@@ -785,10 +789,10 @@ function SheetEditor(props: {
         />
       </label>
       <div class="shell-row">
-        <button type="submit" class="btn-primary">
+        <button data-testid="knowledge-save-sheet" type="submit" class="btn-primary">
           Сохранить
         </button>
-        <button type="button" class="btn-secondary" onClick={props.onDelete}>
+        <button data-testid="knowledge-delete-sheet" type="button" class="btn-secondary" onClick={props.onDelete}>
           Удалить
         </button>
       </div>

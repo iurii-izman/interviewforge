@@ -90,6 +90,7 @@ export default function LiveControlBar(props: {
       </p>
       <div class="live-control-session">
         <button
+          data-testid="live-start-session"
           type="button"
           class="btn-primary"
           disabled={!props.canStartSession}
@@ -99,6 +100,7 @@ export default function LiveControlBar(props: {
           Старт сессии
         </button>
         <button
+          data-testid="live-resume-session"
           type="button"
           class="shell-btn-add"
           disabled={!props.canResumeSession}
@@ -108,6 +110,7 @@ export default function LiveControlBar(props: {
           Возобновить STT
         </button>
         <button
+          data-testid="live-pause-session"
           type="button"
           class="shell-btn-add"
           disabled={!props.canPauseSession}
@@ -117,6 +120,7 @@ export default function LiveControlBar(props: {
           Пауза
         </button>
         <button
+          data-testid="live-end-session"
           type="button"
           class="btn-secondary"
           disabled={!props.canEndSession}
@@ -126,6 +130,7 @@ export default function LiveControlBar(props: {
           Завершить
         </button>
         <button
+          data-testid="live-emergency-stop"
           type="button"
           class="btn-danger"
           onClick={() => void props.onEmergencyStop()}
@@ -142,7 +147,7 @@ export default function LiveControlBar(props: {
       </p>
 
       <div class="live-control-transparency">
-        <div class={`status-pill ${pres().dot}`} role="status">
+        <div class={`status-pill ${pres().dot}`} role="status" data-testid="live-status-pill">
           <span class="status-dot" aria-hidden />
           <span class="status-label">{pres().label}</span>
           <Show when={props.status.detail}>
@@ -151,16 +156,17 @@ export default function LiveControlBar(props: {
         </div>
         <div class="transparency-row">
           <span class="transparency-key">Провайдер / модель</span>
-          <span class="transparency-val">{providerLine()}</span>
+          <span class="transparency-val" data-testid="live-provider-line">{providerLine()}</span>
         </div>
         <div class="transparency-row">
           <span class="transparency-key">Стоимость</span>
-          <span class="transparency-val">{costLine()}</span>
+          <span class="transparency-val" data-testid="live-cost-line">{costLine()}</span>
         </div>
       </div>
 
       <div class="live-control-demo">
         <button
+          data-testid="live-demo-stream"
           type="button"
           class="shell-btn-add"
           disabled={!props.streamsReady || props.sessionBusy}

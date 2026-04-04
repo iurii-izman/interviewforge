@@ -10,4 +10,8 @@ if (!root) {
 
 initFrontendSentry();
 
+if (__AUTOMATION_MODE__) {
+  document.documentElement.dataset.automationMode = "1";
+}
+
 render(() => <App />, root);

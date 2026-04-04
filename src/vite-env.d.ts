@@ -9,6 +9,7 @@ interface ImportMeta {
 }
 
 declare const __APP_VERSION__: string;
+declare const __AUTOMATION_MODE__: boolean;
 
 declare module "*?raw" {
   const content: string;

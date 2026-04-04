@@ -33,3 +33,14 @@ Promptfoo is active now.
 Neither Langfuse nor Sentry should be implemented as Cursor MCP dependencies for this project.
 
 They are runtime systems, not coding-context systems.
+
+## Acceptance / RC usage
+
+- deterministic CI gate:
+  - `pnpm promptfoo:eval`
+  - `pnpm test:acceptance`
+- expanded RC gate:
+  - `pnpm promptfoo:eval:full`
+  - `pnpm observability:report`
+
+The observability report is non-blocking and configuration-focused by design. Real Langfuse trace inspection still belongs to release-candidate or nightly review after live/practice runs generate actual LLM traffic.

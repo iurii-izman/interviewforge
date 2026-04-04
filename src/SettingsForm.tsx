@@ -129,6 +129,7 @@ export default function SettingsForm() {
           <label class="field">
             <span class="field-label">LiteLLM base URL</span>
             <input
+              data-testid="settings-litellm-base-url"
               class="field-input"
               type="url"
               value={litellmBaseUrl()}
@@ -140,6 +141,7 @@ export default function SettingsForm() {
           <label class="field">
             <span class="field-label">Модель подсказок (по умолчанию)</span>
             <input
+              data-testid="settings-default-hint-model"
               class="field-input"
               type="text"
               value={defaultHintModel()}
@@ -152,6 +154,7 @@ export default function SettingsForm() {
           <label class="field">
             <span class="field-label">Модель классификатора (по умолчанию)</span>
             <input
+              data-testid="settings-default-classifier-model"
               class="field-input"
               type="text"
               value={defaultClassifierModel()}
@@ -163,6 +166,7 @@ export default function SettingsForm() {
           <label class="field">
             <span class="field-label">Модель Deep Think (по умолчанию)</span>
             <input
+              data-testid="settings-default-deepthink-model"
               class="field-input"
               type="text"
               value={defaultDeepThinkModel()}
@@ -175,6 +179,7 @@ export default function SettingsForm() {
           <label class="field">
             <span class="field-label">Основной язык</span>
             <select
+              data-testid="settings-primary-language"
               class="field-input"
               value={primaryLanguage()}
               onChange={(ev) =>
@@ -201,6 +206,7 @@ export default function SettingsForm() {
                 </Show>
               </span>
               <input
+                data-testid="settings-deepgram-key"
                 class="field-input"
                 type="password"
                 value={deepgramDraft()}
@@ -208,6 +214,7 @@ export default function SettingsForm() {
                 autocomplete="off"
               />
               <button
+                data-testid="settings-clear-deepgram-key"
                 type="button"
                 class="btn-secondary"
                 onClick={() => onClear("deepgramApiKey")}
@@ -224,6 +231,7 @@ export default function SettingsForm() {
                 </Show>
               </span>
               <input
+                data-testid="settings-litellm-key"
                 class="field-input"
                 type="password"
                 value={litellmKeyDraft()}
@@ -231,6 +239,7 @@ export default function SettingsForm() {
                 autocomplete="off"
               />
               <button
+                data-testid="settings-clear-litellm-key"
                 type="button"
                 class="btn-secondary"
                 onClick={() => onClear("litellmApiKey")}
@@ -251,8 +260,8 @@ export default function SettingsForm() {
             </p>
           </Show>
 
-          <button class="btn-primary" type="submit" disabled={saving()}>
-            {saving() ? "Сохранение…" : "Сохранить"}
+          <button data-testid="settings-save" class="btn-primary" type="submit" disabled={saving()}>
+            <span data-testid="settings-save-label">{saving() ? "Сохранение…" : "Сохранить"}</span>
           </button>
         </form>
       </Show>

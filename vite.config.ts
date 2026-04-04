@@ -6,15 +6,23 @@ import solid from "vite-plugin-solid";
 
 const host = process.env.TAURI_DEV_HOST;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const automationMode = process.env.AUTOMATION_MODE === "1";
 
 export default defineConfig(() => ({
   plugins: [solid()],
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? "0.0.0"),
+    __AUTOMATION_MODE__: JSON.stringify(automationMode),
   },
   resolve: {
     alias: {
       "@fixtures": path.resolve(__dirname, "fixtures"),
+      ...(automationMode
+        ? {
+            "@tauri-apps/api/core": path.resolve(__dirname, "src/testkit/mockTauriCore.ts"),
+            "@tauri-apps/api/window": path.resolve(__dirname, "src/testkit/mockTauriWindow.ts"),
+          }
+        : {}),
     },
   },
   clearScreen: false,

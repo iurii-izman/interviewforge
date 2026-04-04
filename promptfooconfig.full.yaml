@@ -1,0 +1,72 @@
+description: InterviewForge expanded deterministic prompt regression suite
+
+prompts:
+  - "{{output}}"
+
+providers:
+  - id: echo
+    label: local-contract-expanded
+
+tests:
+  - description: Hint contract baseline (RU behavioral)
+    vars:
+      output: |
+        [TYPE] Behavioral
+
+        [ANSWER]
+        - Опиши ситуацию коротко
+        - Покажи, что сделал лично
+        - Заверши результатом
+
+        [ADVICE]
+        Сделай ответ структурным и спокойным.
+    assert:
+      - type: contains
+        value: "[TYPE]"
+      - type: contains
+        value: "[ANSWER]"
+      - type: contains
+        value: "[ADVICE]"
+
+  - description: Hint contract baseline (RU technical / deep-think shaped)
+    vars:
+      output: |
+        [TYPE] Technical
+
+        [ANSWER]
+        - Сначала обозначь архитектурный контекст
+        - Затем объясни решение и trade-off
+        - Закончи результатом
+
+        [ADVICE]
+        Держи ответ компактным, но покажи reasoning.
+    assert:
+      - type: contains
+        value: "[TYPE] Technical"
+      - type: contains
+        value: "архитектурный контекст"
+      - type: contains
+        value: "[ADVICE]"
+
+  - description: Hint contract baseline (EN output still keeps sections)
+    vars:
+      output: |
+        [TYPE] Behavioral
+
+        [ANSWER]
+        - Set the context briefly
+        - Explain your personal action
+        - End with measurable impact
+
+        [ADVICE]
+        Keep it concise and first-person.
+    assert:
+      - type: contains
+        value: "[TYPE]"
+      - type: contains
+        value: "first-person"
+
+defaultTest:
+  options:
+    transformVars: |
+      return { output: vars.output };

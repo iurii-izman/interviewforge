@@ -31,3 +31,12 @@ jobs:
 
       - name: Smoke gate
         run: pnpm smoke
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install chromium
+
+      - name: Promptfoo compact gate
+        run: pnpm promptfoo:eval
+
+      - name: Deterministic acceptance suite
+        run: pnpm test:acceptance

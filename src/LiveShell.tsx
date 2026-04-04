@@ -481,18 +481,18 @@ export default function LiveShell() {
     return null;
   };
 
-  const canRequestLlmHint =
+  const canRequestLlmHint = () =>
     streamsReady() &&
     sessionId().trim().length > 0 &&
     lastDetectedQuestion()?.sessionId === sessionId().trim() &&
     !hintBusy();
 
-  const canRegenerate =
-    canRequestLlmHint &&
+  const canRegenerate = () =>
+    canRequestLlmHint() &&
     (hintUiPhase() === "ready" || hintUiPhase() === "failed");
 
-  const showStopMock = mockRunning();
-  const showStopDeepgram = deepgramRunning();
+  const showStopMock = () => mockRunning();
+  const showStopDeepgram = () => deepgramRunning();
 
   const sttActive = () => mockRunning() || deepgramRunning();
   const lastSttLabel = () =>
@@ -581,6 +581,7 @@ export default function LiveShell() {
             <label class="field live-mock-field">
               <span class="field-label">Профиль</span>
               <select
+                data-testid="live-profile-select"
                 class="field-input"
                 value={selectedProfileId() ?? ""}
                 onChange={(ev) => {
@@ -603,6 +604,7 @@ export default function LiveShell() {
                 fallback={<span class="settings-muted">Нет сессий</span>}
               >
                 <select
+                  data-testid="live-session-select"
                   class="field-input"
                   value={sessionId()}
                   onChange={(ev) => {
@@ -627,6 +629,7 @@ export default function LiveShell() {
           <h4 class="live-stt-subtitle">Mock STT</h4>
           <div class="live-mock-actions">
             <button
+              data-testid="live-start-mock"
               type="button"
               class="btn-primary"
               disabled={!canStartMockNow()}
@@ -635,9 +638,10 @@ export default function LiveShell() {
               Запустить mock STT
             </button>
             <button
+              data-testid="live-stop-mock"
               type="button"
               class="shell-btn-add"
-              disabled={!showStopMock || busy()}
+              disabled={!showStopMock() || busy()}
               onClick={() => void stopMockTranscript()}
             >
               Остановить mock
@@ -651,6 +655,7 @@ export default function LiveShell() {
           </p>
           <label class="field live-mock-field live-loopback-check">
             <input
+              data-testid="live-wasapi-toggle"
               type="checkbox"
               checked={useWasapiLoopback()}
               onChange={(ev) => setUseWasapiLoopback(ev.currentTarget.checked)}
@@ -659,6 +664,7 @@ export default function LiveShell() {
           </label>
           <div class="live-mock-actions">
             <button
+              data-testid="live-start-deepgram"
               type="button"
               class="btn-primary"
               disabled={!canStartDeepgramNow()}
@@ -667,9 +673,10 @@ export default function LiveShell() {
               Запустить Deepgram STT
             </button>
             <button
+              data-testid="live-stop-deepgram"
               type="button"
               class="shell-btn-add"
-              disabled={!showStopDeepgram || busy()}
+              disabled={!showStopDeepgram() || busy()}
               onClick={() => void stopDeepgramTranscript()}
             >
               Остановить Deepgram
@@ -698,6 +705,7 @@ export default function LiveShell() {
       <div class="live-hint-options">
         <label class="live-auto-hint-check">
           <input
+            data-testid="live-auto-hint-toggle"
             type="checkbox"
             checked={autoHintAfterQuestion()}
             onChange={(ev) => setAutoHintEnabled(ev.currentTarget.checked)}
@@ -717,8 +725,8 @@ export default function LiveShell() {
           providerLabel={providerMini()}
           hintPhase={hintUiPhase()}
           hintError={hintErrorDetail()}
-          canRequestHint={canRequestLlmHint}
-          canRegenerate={canRegenerate}
+          canRequestHint={canRequestLlmHint()}
+          canRegenerate={canRegenerate()}
           hintBusy={hintBusy()}
           onFastHint={() => void runLlmHint(false)}
           onRegenerate={() => void runLlmHint(false)}

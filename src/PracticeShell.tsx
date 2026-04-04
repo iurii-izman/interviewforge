@@ -370,11 +370,11 @@ export default function PracticeShell() {
     return `Оценка стоимости сессии: $${t.toFixed(4)} ${cost().currency}`;
   };
 
-  const canRequestHint =
+  const canRequestHint = () =>
     streamsReady() && sessionId().trim().length > 0 && question().trim().length > 0;
 
-  const canRegenerate =
-    canRequestHint &&
+  const canRegenerate = () =>
+    canRequestHint() &&
     questionsAligned() &&
     !hintBusy() &&
     (hintUiPhase() === "ready" || hintUiPhase() === "failed");
@@ -420,6 +420,7 @@ export default function PracticeShell() {
             <label class="field practice-field-inline">
               <span class="field-label">Профиль</span>
               <select
+                data-testid="practice-profile-select"
                 class="field-input"
                 value={selectedProfileId() ?? ""}
                 onChange={(ev) => {
@@ -442,6 +443,7 @@ export default function PracticeShell() {
             <label class="field practice-field-inline">
               <span class="field-label">Домен (новый черновик)</span>
               <select
+                data-testid="practice-domain-select"
                 class="field-input"
                 value={selectedDomainId() ?? ""}
                 onChange={(ev) => setSelectedDomainId(ev.currentTarget.value || null)}
@@ -465,6 +467,7 @@ export default function PracticeShell() {
                 fallback={<span class="settings-muted">Нет сессий у профиля</span>}
               >
                 <select
+                  data-testid="practice-session-select"
                   class="field-input"
                   value={sessionId()}
                   onChange={(ev) => {
@@ -486,6 +489,7 @@ export default function PracticeShell() {
               </Show>
             </label>
             <button
+              data-testid="practice-create-draft"
               type="button"
               class="shell-btn-add"
               disabled={!selectedProfileId() || !selectedDomainId() || busy()}
@@ -502,6 +506,7 @@ export default function PracticeShell() {
         <label class="field">
           <span class="field-label">Текст вопроса (как у интервьюера)</span>
           <textarea
+            data-testid="practice-question-input"
             class="field-input shell-textarea"
             rows={4}
             value={question()}
@@ -511,9 +516,10 @@ export default function PracticeShell() {
         </label>
         <div class="practice-row">
           <button
+            data-testid="practice-register-question"
             type="button"
             class="shell-btn-add"
-            disabled={!canRequestHint || busy() || hintBusy()}
+            disabled={!canRequestHint() || busy() || hintBusy()}
             onClick={() => void registerQuestionOnly()}
           >
             Зафиксировать вопрос
@@ -540,8 +546,8 @@ export default function PracticeShell() {
         providerLabel={providerMini()}
         hintPhase={hintUiPhase()}
         hintError={hintErrorDetail()}
-        canRequestHint={canRequestHint}
-        canRegenerate={canRegenerate}
+        canRequestHint={canRequestHint()}
+        canRegenerate={canRegenerate()}
         hintBusy={hintBusy()}
         onFastHint={() => void runLlmHint(false)}
         onRegenerate={() => void runLlmHint(false)}
@@ -550,6 +556,7 @@ export default function PracticeShell() {
 
       <div class="practice-row practice-emergency-row">
         <button
+          data-testid="practice-emergency-stop"
           type="button"
           class="btn-danger"
           disabled={busy()}
@@ -611,16 +618,17 @@ export default function PracticeShell() {
           Локальная проверка контракта [TYPE] / [ANSWER] / [ADVICE] на произвольном тексте (без вызова модели).
         </p>
         <div class="practice-row">
-          <button type="button" class="shell-btn-add" onClick={onInsertSample}>
+          <button data-testid="practice-insert-sample" type="button" class="shell-btn-add" onClick={onInsertSample}>
             Подставить пример контракта
           </button>
-          <button type="button" class="btn-primary" onClick={onParse}>
+          <button data-testid="practice-parse-output" type="button" class="btn-primary" onClick={onParse}>
             Разобрать
           </button>
         </div>
         <label class="field">
           <span class="field-label">Сырой вывод модели</span>
           <textarea
+            data-testid="practice-raw-output"
             class="field-input shell-textarea practice-raw"
             rows={8}
             value={rawModelOutput()}

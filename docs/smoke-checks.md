@@ -15,11 +15,14 @@ This runs, in order:
 1. `pnpm build` — production Vite bundle
 2. `cargo check` — Rust library/binary compile
 3. `cargo test` — unit tests in `src-tauri` (no network)
+4. deterministic acceptance subset: `pnpm test:acceptance`
+5. compact prompt contract gate: `pnpm promptfoo:eval`
 
-Optional prompt contract baseline (requires Promptfoo auth once):
+Expanded RC gate:
 
 ```bash
-pnpm promptfoo:eval
+pnpm promptfoo:eval:full
+pnpm observability:report
 ```
 
 ## Manual — critical paths

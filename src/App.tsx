@@ -60,32 +60,38 @@ export default function App() {
         <nav class="app-rail-nav">
           <RailBtn
             label="Live"
+            testId="rail-live"
             active={mode() === "live"}
             onClick={() => setMode("live")}
           />
           <RailBtn
             label="База знаний"
+            testId="rail-knowledge"
             active={mode() === "knowledge"}
             onClick={() => setMode("knowledge")}
           />
           <RailBtn
             label="Практика"
+            testId="rail-practice"
             active={mode() === "practice"}
             onClick={() => setMode("practice")}
           />
           <RailBtn
             label="Разбор"
+            testId="rail-review"
             active={mode() === "review"}
             onClick={() => setMode("review")}
           />
           <RailBtn
             label="Настройки"
+            testId="rail-settings"
             active={mode() === "settings"}
             onClick={() => setMode("settings")}
           />
         </nav>
         <label class="app-rail-always">
           <input
+            data-testid="always-on-top-toggle"
             type="checkbox"
             checked={alwaysOnTop()}
             onChange={(ev) => void applyAlwaysOnTop(ev.currentTarget.checked)}
@@ -122,10 +128,11 @@ export default function App() {
   );
 }
 
-function RailBtn(props: { label: string; active: boolean; onClick: () => void }) {
+function RailBtn(props: { label: string; active: boolean; onClick: () => void; testId: string }) {
   return (
     <button
       type="button"
+      data-testid={props.testId}
       class={`app-rail-btn ${props.active ? "is-active" : ""}`}
       aria-current={props.active ? "page" : undefined}
       onClick={props.onClick}

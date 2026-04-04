@@ -1,0 +1,28 @@
+description: InterviewForge classifier contract regression suite
+
+prompts:
+  - "{{output}}"
+
+providers:
+  - id: echo
+    label: local-classifier-contract
+
+tests:
+  - description: Classifier accepts QUESTION
+    vars:
+      output: "QUESTION"
+    assert:
+      - type: contains
+        value: "QUESTION"
+
+  - description: Classifier accepts NOT
+    vars:
+      output: "NOT"
+    assert:
+      - type: contains
+        value: "NOT"
+
+defaultTest:
+  options:
+    transformVars: |
+      return { output: vars.output };

@@ -41,22 +41,23 @@ export default function HintPanel(props: {
     props.hintPhase === "idle";
 
   return (
-    <section class="live-panel live-panel-hint" aria-label="Подсказка">
+    <section class="live-panel live-panel-hint" aria-label="Подсказка" data-testid={`hint-panel-${surface()}`}>
       <header class="live-panel-header live-panel-header-inline">
         <h2 class="live-panel-title">Подсказка</h2>
         <Show when={props.typeLabel}>
-          <span class="hint-type-badge">{props.typeLabel}</span>
+          <span class="hint-type-badge" data-testid={`hint-type-${surface()}`}>{props.typeLabel}</span>
         </Show>
         <Show when={props.providerLabel}>
-          <span class="hint-provider-badge" title="Провайдер и модель для последнего статуса">
+          <span class="hint-provider-badge" data-testid={`hint-provider-${surface()}`} title="Провайдер и модель для последнего статуса">
             {props.providerLabel}
           </span>
         </Show>
       </header>
 
       <Show when={phaseNote()}>
-        <p
-          class={
+          <p
+            data-testid={`hint-phase-${surface()}`}
+            class={
             props.hintPhase === "failed"
               ? "hint-phase-note hint-phase-err"
               : "hint-phase-note"
@@ -82,7 +83,7 @@ export default function HintPanel(props: {
               </p>
             }
           >
-            <pre class="hint-pre">{props.answer}</pre>
+            <pre class="hint-pre" data-testid={`hint-answer-${surface()}`}>{props.answer}</pre>
           </Show>
         </div>
         <div class="hint-section">
@@ -97,7 +98,7 @@ export default function HintPanel(props: {
               </p>
             }
           >
-            <p class="hint-advice">{props.advice}</p>
+            <p class="hint-advice" data-testid={`hint-advice-${surface()}`}>{props.advice}</p>
           </Show>
         </div>
       </div>
@@ -114,6 +115,7 @@ export default function HintPanel(props: {
         <div class="hint-actions-row">
           <Show when={showFast()}>
             <button
+              data-testid={`hint-fast-${surface()}`}
               type="button"
               class="btn-primary"
               disabled={!props.canRequestHint}
@@ -124,6 +126,7 @@ export default function HintPanel(props: {
           </Show>
           <Show when={props.canRegenerate && props.onRegenerate}>
             <button
+              data-testid={`hint-regenerate-${surface()}`}
               type="button"
               class="shell-btn-add"
               disabled={!props.canRequestHint || props.hintBusy}
@@ -133,6 +136,7 @@ export default function HintPanel(props: {
             </button>
           </Show>
           <button
+            data-testid={`hint-deep-${surface()}`}
             type="button"
             class="shell-btn-add"
             disabled={!props.canRequestHint || props.hintBusy}

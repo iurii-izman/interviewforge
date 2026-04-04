@@ -179,6 +179,7 @@ export default function ReviewShell() {
           <label class="field review-field-inline">
             <span class="field-label">Профиль</span>
             <select
+              data-testid="review-profile-select"
               class="field-input"
               value={selectedProfileId() ?? ""}
               onChange={async (ev) => {
@@ -199,6 +200,7 @@ export default function ReviewShell() {
           <label class="field review-field-inline review-field-grow">
             <span class="field-label">Сессия</span>
             <select
+              data-testid="review-session-select"
               class="field-input"
               value={sessionId()}
               onChange={async (ev) => {
@@ -216,6 +218,7 @@ export default function ReviewShell() {
             </select>
           </label>
           <button
+            data-testid="review-export-markdown"
             type="button"
             class="btn-primary"
             disabled={!sessionId().trim() || exporting()}
@@ -269,6 +272,7 @@ export default function ReviewShell() {
               <label class="field">
                 <span class="field-label">Заметки</span>
                 <textarea
+                  data-testid="review-notes-input"
                   class="field-input shell-textarea"
                   rows={3}
                   value={notesDraft()}
@@ -278,6 +282,7 @@ export default function ReviewShell() {
               <label class="field">
                 <span class="field-label">Теги</span>
                 <input
+                  data-testid="review-tags-input"
                   class="field-input"
                   type="text"
                   value={tagsDraft()}
@@ -286,6 +291,7 @@ export default function ReviewShell() {
                 />
               </label>
               <button
+                data-testid="review-save-notes"
                 type="button"
                 class="shell-btn-add"
                 disabled={savingNotes()}
@@ -377,7 +383,7 @@ export default function ReviewShell() {
                 fallback={<p class="settings-muted">Нет записей cost_event.</p>}
               >
                 <div class="review-table-wrap">
-                  <table class="review-cost-table">
+                  <table class="review-cost-table" data-testid="review-cost-table">
                     <thead>
                       <tr>
                         <th>Время</th>
