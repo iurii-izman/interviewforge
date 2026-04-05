@@ -5,6 +5,7 @@ use tauri::State;
 
 use crate::commands::UiError;
 use crate::db::{Db, NewCheatsheet, NewDomainProfile, NewStoryCard};
+use crate::retention_preset::RetentionPreset;
 use crate::ipc_data::{
     cheatsheet_from_update_dto, new_session_draft, profile_from_update_dto,
     story_card_from_update_dto, CheatsheetDto, CreateSessionDraftDto, DomainProfileDto,
@@ -21,6 +22,10 @@ fn map_validation(e: ValidationError) -> UiError {
         ValidationError::EmptyProfileName => UiError {
             code: "EMPTY_PROFILE_NAME".to_string(),
             message: "Имя профиля не может быть пустым.".to_string(),
+        },
+        ValidationError::InvalidRetentionMode => UiError {
+            code: "INVALID_RETENTION_MODE".to_string(),
+            message: "Неизвестный пресет хранения. Допустимы: default, keep_summary_drop_transcript, keep_transcript_local, minimal_session_record.".to_string(),
         },
     }
 }
@@ -359,7 +364,19 @@ pub fn create_session_draft(
             message: "Укажите профиль и домен для черновика сессии.".to_string(),
         });
     }
-    let new = new_session_draft(dto.profile_id, dto.domain_profile_id);
+    let raw_retention = dto
+        .retention_mode
+        .as_deref()
+        .unwrap_or(RetentionPreset::STORED_DEFAULT)
+        .trim();
+    if RetentionPreset::parse_strict(raw_retention).is_none() {
+        return Err(map_validation(ValidationError::InvalidRetentionMode));
+    }
+    let new = new_session_draft(
+        dto.profile_id,
+        dto.domain_profile_id,
+        raw_retention.to_string(),
+    );
     let db = state.lock().map_err(|_| UiError {
         code: "LOCK_POISONED".to_string(),
         message: "Внутренняя ошибка блокировки базы данных.".to_string(),
@@ -409,6 +426,45 @@ pub fn update_session_notes(
     };
     row.notes = notes;
     row.tags = tags;
+    let ok = db.session_update(&row).map_err(map_db_err)?;
+    if !ok {
+        return Err(UiError {
+            code: "NOT_FOUND".to_string(),
+            message: "Сессия не найдена.".to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Updates `session.retention_mode` (local preset id). Does not delete SQLite rows.
+#[tauri::command(rename_all = "camelCase")]
+pub fn update_session_retention(
+    state: State<'_, Mutex<Db>>,
+    session_id: String,
+    retention_mode: String,
+) -> Result<(), UiError> {
+    let sid = session_id.trim();
+    if sid.is_empty() {
+        return Err(UiError {
+            code: "INVALID_SESSION".to_string(),
+            message: "Укажите идентификатор сессии.".to_string(),
+        });
+    }
+    let raw = retention_mode.trim();
+    if RetentionPreset::parse_strict(raw).is_none() {
+        return Err(map_validation(ValidationError::InvalidRetentionMode));
+    }
+    let db = state.lock().map_err(|_| UiError {
+        code: "LOCK_POISONED".to_string(),
+        message: "Внутренняя ошибка блокировки базы данных.".to_string(),
+    })?;
+    let Some(mut row) = db.session_get(sid).map_err(map_db_err)? else {
+        return Err(UiError {
+            code: "NOT_FOUND".to_string(),
+            message: "Сессия не найдена.".to_string(),
+        });
+    };
+    row.retention_mode = raw.to_string();
     let ok = db.session_update(&row).map_err(map_db_err)?;
     if !ok {
         return Err(UiError {

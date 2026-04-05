@@ -12,6 +12,12 @@ import type {
   StoryCardDto,
 } from "./contracts";
 import { errorMessage } from "./contracts";
+import {
+  normalizeRetentionMode,
+  retentionPresetLabel,
+  RETENTION_PRESET_IDS,
+  type RetentionPresetId,
+} from "./retentionPolicy";
 
 function emptyNewProfile(): NewProfileDto {
   return {
@@ -37,6 +43,7 @@ export default function KnowledgeShell() {
   const [sessions, setSessions] = createSignal<SessionDto[]>([]);
 
   const [draftDomainId, setDraftDomainId] = createSignal<string>("");
+  const [draftRetentionMode, setDraftRetentionMode] = createSignal<RetentionPresetId>("default");
 
   const [storySel, setStorySel] = createSignal<string | null>(null);
   const [sheetSel, setSheetSel] = createSignal<string | null>(null);
@@ -333,6 +340,7 @@ export default function KnowledgeShell() {
         dto: {
           profileId: pid,
           domainProfileId: dom,
+          retentionMode: draftRetentionMode(),
         },
       });
       await loadChildRows(pid);
@@ -346,8 +354,9 @@ export default function KnowledgeShell() {
     <section class="shell">
       <h2 class="shell-heading">База знаний</h2>
       <p class="shell-lead">
-        Профиль, STAR-карточки, шпаргалки, домен и история сессий — как в боковой панели спецификации. Всё хранится
-        локально в SQLite; ключи API только в хранилище учётных данных Windows.
+        Здесь задаётся контекст для подсказок: профиль, STAR-карточки, шпаргалки и домен. Для Live и Практики нужен хотя бы
+        один <strong>профиль</strong> и <strong>черновик сессии</strong> (блок ниже). Данные — в локальной SQLite; ключи API
+        только в хранилище учётных данных Windows.
       </p>
 
       <Show when={loading()}>
@@ -536,6 +545,19 @@ export default function KnowledgeShell() {
                 </For>
               </select>
             </label>
+            <label class="field">
+              <span class="field-label">Пресет хранения для нового черновика</span>
+              <select
+                data-testid="knowledge-draft-retention"
+                class="field-input"
+                value={draftRetentionMode()}
+                onChange={(ev) => setDraftRetentionMode(ev.currentTarget.value as RetentionPresetId)}
+              >
+                <For each={[...RETENTION_PRESET_IDS]}>
+                  {(id) => <option value={id}>{retentionPresetLabel(id)}</option>}
+                </For>
+              </select>
+            </label>
             <button data-testid="knowledge-create-draft" type="button" class="btn-primary" onClick={onCreateSessionDraft}>
               Создать черновик (draft)
             </button>
@@ -545,6 +567,7 @@ export default function KnowledgeShell() {
                 {(s) => (
                   <li>
                     <code class="session-id">{s.id.slice(0, 8)}…</code> · {s.status} ·{" "}
+                    {retentionPresetLabel(normalizeRetentionMode(s.retentionMode))} ·{" "}
                     {s.startedAt.slice(0, 19)}
                   </li>
                 )}

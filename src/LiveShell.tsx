@@ -19,6 +19,7 @@ import {
 import HintPanel from "./components/HintPanel";
 import LiveControlBar from "./components/LiveControlBar";
 import TranscriptPanel from "./components/TranscriptPanel";
+import LiveInspectPanel, { type LastDetectedQuestionDebug } from "./LiveInspectPanel";
 import {
   applyCostEvent,
   applyHintEvent,
@@ -48,6 +49,12 @@ import {
   type SttEnginePhase,
   type SttPendingOp,
 } from "./liveSttUi";
+import {
+  normalizeRetentionMode,
+  retentionPresetLabel,
+  RETENTION_PRESET_IDS,
+  type RetentionPresetId,
+} from "./retentionPolicy";
 
 type SessionUi = "idle" | "live" | "paused";
 
@@ -76,10 +83,7 @@ export default function LiveShell() {
   const [hint, setHint] = createSignal<HintBuffers>(initialHintBuffers());
   const [cost, setCost] = createSignal<CostUiState>(initialCostState());
   const [status, setStatus] = createSignal<StatusUiState>(initialStatusState());
-  const [lastDetectedQuestion, setLastDetectedQuestion] = createSignal<{
-    detectedQuestionId: string;
-    sessionId: string;
-  } | null>(null);
+  const [lastDetectedQuestion, setLastDetectedQuestion] = createSignal<LastDetectedQuestionDebug | null>(null);
   const [hintBusy, setHintBusy] = createSignal(false);
   const [hintUiPhase, setHintUiPhase] = createSignal<HintUiPhase>("idle");
   const [hintErrorDetail, setHintErrorDetail] = createSignal<string | null>(null);
@@ -184,6 +188,23 @@ export default function LiveShell() {
     }
   }
 
+  async function onLiveRetentionChange(next: RetentionPresetId) {
+    const sid = sessionId().trim();
+    if (!sid) {
+      return;
+    }
+    setError(null);
+    try {
+      await invoke("update_session_retention", { sessionId: sid, retentionMode: next });
+      const pid = selectedProfileId();
+      if (pid) {
+        await loadSessionsForProfile(pid);
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
   async function loadProfilesAndSessions() {
     try {
       const plist = await invoke<ProfileDto[]>("list_profiles");
@@ -212,6 +233,7 @@ export default function LiveShell() {
         setLastDetectedQuestion({
           detectedQuestionId: msg.detectedQuestionId,
           sessionId: msg.sessionId,
+          questionType: msg.questionType,
         });
         if (autoHintAfterQuestion()) {
           const sid = msg.sessionId;
@@ -690,6 +712,14 @@ export default function LiveShell() {
     sessionUi() === "idle" && streamsReady() && !busy() && sessionId().trim().length > 0;
   const canEndSessionUi = () => streamsReady() && !busy() && sessionId().trim().length > 0;
 
+  const profileNameForInspect = () => {
+    const pid = selectedProfileId();
+    if (!pid) {
+      return null;
+    }
+    return profiles().find((x) => x.id === pid)?.name ?? null;
+  };
+
   onMount(() => {
     void wireStreams();
     void loadProfilesAndSessions();
@@ -736,9 +766,13 @@ export default function LiveShell() {
       <header class="live-shell-header">
         <h2 class="shell-heading">Live</h2>
         <p class="shell-lead live-shell-lead">
-          Поток транскрипта и статусы — через IPC Channel. Mock и Deepgram используют одни и те же события и запись в SQLite
-          (`transcript_chunk`).           Deepgram — WebSocket Nova-3; на Windows доступен WASAPI loopback или ручная подача{" "}
-          <code>deepgram_stt_push_pcm</code> (PCM16 LE, mono, 16 kHz).
+          Подсказки и транскрипт для выбранной сессии. Создайте <strong>профиль</strong> и <strong>черновик сессии</strong> в
+          разделе «База знаний», выберите их здесь, нажмите <strong>«Подготовить Live»</strong>, затем запустите Mock или
+          Deepgram STT. Соблюдайте правила платформы и законы о записи.
+        </p>
+        <p class="settings-muted live-shell-lead-tech">
+          Технически: события — по IPC Channel; чанки пишутся в SQLite. Deepgram — Nova-3 по WebSocket; на Windows доступен
+          WASAPI loopback или ручная подача <code>deepgram_stt_push_pcm</code> (PCM16 LE, mono, 16 kHz).
         </p>
       </header>
 
@@ -748,15 +782,40 @@ export default function LiveShell() {
         </p>
       </Show>
 
+      <LiveInspectPanel
+        streamsReady={streamsReady}
+        busy={busy}
+        sessionUi={sessionUi}
+        sessionId={sessionId}
+        selectedProfileId={selectedProfileId}
+        profileName={profileNameForInspect}
+        mockRunning={mockRunning}
+        deepgramRunning={deepgramRunning}
+        useWasapiLoopback={useWasapiLoopback}
+        lastSttEngine={lastSttEngine}
+        lines={lines}
+        lastDetectedQuestion={lastDetectedQuestion}
+        hint={hint}
+        hintUiPhase={hintUiPhase}
+        hintErrorDetail={hintErrorDetail}
+        status={status}
+        cost={cost}
+      />
+
       <section class="live-mock-panel" aria-label="Транскрипт live">
-        <h3 class="live-mock-title">Сессия для STT</h3>
+        <h3 class="live-mock-title">Профиль, сессия и STT</h3>
         <p class="settings-muted">
-          Выберите черновик или сессию из базы (создайте черновик в разделе «База знаний»). Старт mock или Deepgram выставит
-          статус сессии <code>live</code> в SQLite. Одновременно может работать только один движок.
+          Черновик сессии создаётся в «База знаний». Запуск Mock или Deepgram переводит сессию в <code>live</code> в SQLite;
+          одновременно активен только один движок STT.
         </p>
         <Show
           when={profiles().length > 0}
-          fallback={<p class="settings-muted">Нет профилей — сначала создайте профиль в базе знаний.</p>}
+          fallback={
+            <p class="empty-state-hint" data-testid="live-empty-no-profiles">
+              Пока нет профилей. Откройте раздел <strong>«База знаний»</strong> в боковой панели и нажмите «Новый профиль»,
+              затем создайте черновик сессии.
+            </p>
+          }
         >
           <div class="live-mock-row">
             <label class="field live-mock-field">
@@ -803,6 +862,25 @@ export default function LiveShell() {
                 </select>
               </Show>
             </label>
+            <Show when={sessions().length > 0}>
+              <label class="field live-mock-field live-mock-field-wide">
+                <span class="field-label">Пресет хранения</span>
+                <select
+                  data-testid="live-retention-select"
+                  class="field-input"
+                  value={normalizeRetentionMode(
+                    sessions().find((s) => s.id === sessionId())?.retentionMode ?? "default",
+                  )}
+                  onChange={(ev) => {
+                    void onLiveRetentionChange(ev.currentTarget.value as RetentionPresetId);
+                  }}
+                >
+                  <For each={[...RETENTION_PRESET_IDS]}>
+                    {(id) => <option value={id}>{retentionPresetLabel(id)}</option>}
+                  </For>
+                </select>
+              </label>
+            </Show>
           </div>
           <Show when={sessions().length === 0}>
             <p class="settings-muted">У этого профиля нет сессий — создайте черновик в базе знаний.</p>

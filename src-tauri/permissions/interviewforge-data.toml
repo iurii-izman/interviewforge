@@ -23,6 +23,7 @@ commands.allow = [
   "create_session_draft",
   "list_sessions_for_profile",
   "update_session_notes",
+  "update_session_retention",
   "review_bundle_for_session",
   "review_export_markdown",
 ]

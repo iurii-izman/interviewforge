@@ -402,8 +402,8 @@ export default function PracticeShell() {
     <section class="shell shell-practice">
       <h2 class="shell-heading">Практика</h2>
       <p class="shell-lead">
-        Режим без аудио: тот же стек <code>hint.md</code> + домен + context builder, что и в Live. Вопрос вводится вручную;
-        поток транскрипта Live не используется. Доступны fast, перегенерация и Deep Think.
+        Тренировка без микрофона: вопрос вводите вручную, подсказки — как в Live (<code>hint.md</code>, домен, контекст из
+        базы). Нужны профиль и сессия (черновик — в «База знаний»). Доступны fast, перегенерация и Deep Think.
       </p>
       <p class="practice-hotkey-hint">
         Горячие клавиши (окно в фокусе, не в поле ввода): <kbd>Esc</kbd> — сброс IPC и подсказки; <kbd>Ctrl+Shift+D</kbd>{" "}
@@ -424,7 +424,11 @@ export default function PracticeShell() {
         </p>
         <Show
           when={profiles().length > 0}
-          fallback={<p class="settings-muted">Нет профилей — создайте профиль в разделе «База знаний».</p>}
+          fallback={
+            <p class="empty-state-hint" data-testid="practice-empty-no-profiles">
+              Нет профилей. Создайте профиль в разделе <strong>«База знаний»</strong>, затем черновик сессии.
+            </p>
+          }
         >
           <div class="practice-row">
             <label class="field practice-field-inline">
@@ -474,7 +478,11 @@ export default function PracticeShell() {
               <span class="field-label">Сессия</span>
               <Show
                 when={sessions().length > 0}
-                fallback={<span class="settings-muted">Нет сессий у профиля</span>}
+                fallback={
+                  <span class="settings-muted">
+                    Нет сессий — в «База знаний» создайте черновик для этого профиля.
+                  </span>
+                }
               >
                 <select
                   data-testid="practice-session-select"

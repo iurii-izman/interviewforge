@@ -44,6 +44,11 @@ InterviewForge is a local-first desktop assistant for interview practice, live s
 - Provider
 - Model
 
+## Retention / privacy presets (R04)
+
+- Prefer **local retention preset** / **presets for local data handling** — not “enterprise retention policy” or “compliance mode”.
+- Do not claim automatic PII redaction, full erasure from disk, or provider-side deletion; presets affect **in-app review** and **Markdown export** as documented in [`retention-presets.md`](retention-presets.md).
+
 ## Benchmark Wording
 
 - target

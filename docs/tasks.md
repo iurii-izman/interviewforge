@@ -119,3 +119,25 @@
 - [x] copy/compliance pass (rail + settings assistant wording; `copy-sheet` reference)
 - [x] minor UX/a11y (nav `aria-current`, loading copy consistency)
 - [x] residual risks documented (`docs/smoke-checks.md` § Residual risks)
+
+## R02. Review Analytics
+
+- [x] локальная описательная аналитика разбора сессии из SQLite (`ReviewSessionAnalyticsDto`, `review_analytics.rs`); UI «Структура сессии»; экспорт Markdown; testkit `src/reviewAnalytics.ts`
+
+## R03. Inspect / Debug Mode
+
+- [x] опциональная панель диагностики на Live (`LiveInspectPanel`, `inspectDebugStorage`); копирование session id и текстовой сводки; подсказка пути лога Deepgram; обновление настроек/наличия ключей без секретов; см. `docs/runtime-observability.md`
+
+## R04. Retention / Redaction Presets
+
+- [x] пресеты `retention_mode`: `default`, `keep_summary_drop_transcript`, `keep_transcript_local`, `minimal_session_record` (`retention_preset.rs`, `retentionPolicy.ts`); `create_session_draft` + `update_session_retention`; формирование Markdown в `review_markdown.rs`; UI: База знаний (новый черновик), Live (смена пресета), Разбор (пояснения и скрытие секций); документ [`docs/retention-presets.md`](retention-presets.md)
+
+## R05. Release Polish / First Public RC
+
+- [x] боковая панель: шаги «С чего начать», тег «данные локально»; настройки — чеклист перед первым запуском; Live — пользовательский lead + технич. примечание, пустое состояние без профиля, заголовок блока сессии, кнопка «Подготовить Live»; Практика/Разбор/База знаний — уточнённые lead и пустые состояния; `index.html` `lang="ru"`; README статус R05
+
+## R06. First Public Alpha
+
+- [x] согласованный version bump до совместимой Windows bundle-версии `0.1.0-1` (public label: `alpha.1`) в JS / Rust / Tauri bundle metadata
+- [x] каноничный alpha release note в [`CHANGELOG.md`](../CHANGELOG.md)
+- [x] README статус переведён с RC-ready на first public alpha wording

@@ -4,13 +4,17 @@ Windows-first, local-first Tauri 2 desktop app for live interview support, pract
 
 ## Status
 
-MVP milestones through **17** are reflected in `docs/tasks.md` (core flows: Live, Practice, Review, settings, reliability, polish).
+Current repo release state: **first public alpha** (`0.1.0-1`, label: `alpha.1`).
+
+MVP milestones through **17** are reflected in `docs/tasks.md` (core flows: Live, Practice, Review, settings, reliability, polish). Post-MVP polish through **R05** and **R06** moves the repo from internal RC readiness to a **first public alpha** state: onboarding copy, settings checklist, Live/Practice/Review empty states, `lang="ru"` shell, aligned versioning, and a canonical alpha release note.
+
+Release notes: [`CHANGELOG.md`](CHANGELOG.md).
 
 ### Release candidate (RC) readiness
 
 Post-MVP sign-off is **indexed** in [`docs/release-readiness.md`](docs/release-readiness.md): automated commands (`pnpm verify`, `pnpm promptfoo:eval:full`, `pnpm rust:deps`, `pnpm observability:report`, B02 report), manual UI/runtime rows, optional telemetry, and truthful **measured** vs **target** language in [`docs/benchmarks.md`](docs/benchmarks.md).
 
-One ordered local chain: `pnpm release:rc-signoff`. Optional: after `pnpm tauri build`, `pnpm release:bundle-report` (JSON artifact summary).
+The release gate that backs this alpha is one ordered local chain: `pnpm release:rc-signoff`. Optional: after `pnpm tauri build`, `pnpm release:bundle-report` (JSON artifact summary).
 
 ### Verification (three lanes)
 
@@ -27,6 +31,10 @@ CI-parity automated gate (smoke + Promptfoo compact + mock-backed Playwright): `
 Manual critical paths and runtime bring-up: [`docs/smoke-checks.md`](docs/smoke-checks.md), [`docs/runtime-bringup.md`](docs/runtime-bringup.md).
 
 Optional observability (Sentry / Langfuse) is env-gated and non-blocking: config snapshot `pnpm observability:report`, quick env listing `pnpm observability:check` — see [`docs/runtime-observability.md`](docs/runtime-observability.md).
+
+**Live inspect (R03):** optional **«Режим диагностики Live»** on the Live screen — compact local snapshot (STT/session/status/hint/cost, settings-derived routing, credential presence without values); copy session id or plain-text summary. Does not replace PowerShell reports in [`docs/release-readiness.md`](docs/release-readiness.md).
+
+**Retention presets (R04):** per-session **local** handling for Review UI + Markdown export (`session.retention_mode` in SQLite); no automatic disk wipe or PII detection — see [`docs/retention-presets.md`](docs/retention-presets.md).
 
 ### Где лежат настройки
 

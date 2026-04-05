@@ -71,11 +71,12 @@
 ### 3.2 v1.1+ (после MVP)
 
 - screenshot-to-vision workflow
-- richer review analytics
+- richer review analytics — **R02:** локальные описательные агрегаты из SQLite (покрытие подсказками, стоимость по типам событий, распределение вопросов и т.д.; без scoring и без облака); экран «Разбор» и экспорт Markdown
 - STT fallback provider (Gladia)
 - multilingual tuning
-- retention/redaction presets
-- inspect/debug mode
+- retention/redaction presets — **R04:** `session.retention_mode` задаёт локальное поведение экрана «Разбор» и Markdown-экспорта (без автоочистки SQLite и без детектора ПИИ); см. [`docs/retention-presets.md`](retention-presets.md)
+- inspect/debug mode — **R03:** опциональная панель «Режим диагностики Live» (состояние STT, session id, последние status/cost/hint, маршрутизация LLM из настроек, флаги ключей без значений); не телеметрия и не stealth
+- release polish / first public RC — **R05:** согласованные пользовательские тексты и пустые состояния (первый запуск, настройки, Live/Практика/Разбор/База знаний), без новых крупных фич
 
 ### 3.3 Non-goals (v1.x)
 
@@ -116,6 +117,10 @@
 - Активный provider + model — всегда видно
 - Стоимость сессии — live counter
 - Быстрый Stop: **Esc**
+
+### 4.5 Локальные пресеты хранения (R04)
+
+Четыре явных значения `retention_mode` в SQLite; влияют на **отображение** в «Разборе» и на **содержимое** скачанного Markdown, без обещания полного стирания данных на диске. Подробности и формулировки — [`docs/retention-presets.md`](retention-presets.md).
 
 ---
 

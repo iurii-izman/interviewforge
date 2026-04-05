@@ -15,6 +15,12 @@ test("live controls cover mock and deepgram button lifecycle in automation mode"
   const endSession = page.getByTestId("live-end-session");
 
   await expect(startSession).toBeEnabled();
+
+  await page.getByTestId("live-inspect-toggle").check();
+  await expect(page.getByTestId("live-inspect-panel")).toBeVisible();
+  await expect(page.getByTestId("live-inspect-automation-badge")).toBeVisible();
+  await page.getByTestId("live-inspect-toggle").uncheck();
+
   await expect(startMock).toBeEnabled();
   await expect(stopMock).toBeDisabled();
   await expect(startDeepgram).toBeEnabled();

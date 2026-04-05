@@ -118,9 +118,33 @@ Implementation proceeds by milestone:
 - **SQLite:** `data_commands::update_session_notes` обновляет только `notes` и `tags` у строки `session`.
 - **Frontend:** `ReviewShell` — выбор профиля/сессии, сводка, транскрипт с бейджами partial/вопрос, карточки Q&A, таблица стоимости, сохранение заметок, кнопка скачивания `.md` через Blob (без облака).
 
+## Review analytics (R02, post-MVP)
+
+- **Rust:** `review_analytics.rs` — `compute_review_session_analytics` на DTO транскрипта, вопросов и `cost_event`; поле `analytics` в `ReviewBundleDto` (`ipc_data.rs`). Экспорт: секция «Локальная аналитика» в `review_markdown.rs` с явной оговоркой (описательные подсчёты, не scoring).
+- **Frontend:** `ReviewShell` — блок «Структура сессии» (карточки, распределения, cost по типу, шкала `created_at`).
+- **Automation:** `src/reviewAnalytics.ts` — зеркало агрегаций для `mockBackend.ts` (держать в синхроне с Rust).
+
+## Inspect / debug (R03, post-MVP)
+
+- **Live UI:** `LiveInspectPanel` + `inspectDebugStorage` (persist toggle в `localStorage`). Показывает активный STT, `session id`, профиль, последние status/cost/hint, счётчики строк транскрипта; обновляемые через IPC `load_app_settings` и `credential_present` (только «есть/нет» записи, без значений). Кнопки: копировать session id, копировать текстовую сводку; подсказка пути файла лога Deepgram (как в `deepgram_stt.rs`). В `AUTOMATION_MODE` — бейдж mock IPC.
+
+## Retention presets (R04, post-MVP)
+
+- **Rust:** `retention_preset.rs` — четыре идентификатора, строгий parse для записи, мягкий для чтения/экспорта; `review_markdown.rs` опускает разделы по пресету; **без** автоудаления строк SQLite.
+- **IPC:** `CreateSessionDraftDto.retention_mode` (опционально), `update_session_retention`.
+- **Frontend:** `retentionPolicy.ts` — зеркало флагов для `ReviewShell` и `mockBackend.renderReviewMarkdown`; выбор при создании черновика в `KnowledgeShell`, смена на `LiveShell`.
+- **Документация:** `docs/retention-presets.md`.
+
+## Release polish / first public RC (R05)
+
+- **Rail:** `App.tsx` — блок «С чего начать», тег «данные локально».
+- **Настройки:** `SettingsForm` — чеклист перед первым запуском (`settings-rc-checklist`).
+- **Live:** пользовательский `shell-lead`, технич. строка `live-shell-lead-tech`, `LiveControlBar` — кнопка «Подготовить Live», пустое состояние без профиля.
+- **Остальные оболочки:** уточнённые lead / пустые состояния в `PracticeShell`, `ReviewShell`, `KnowledgeShell`; `index.html` `lang="ru"`.
+
 ## Session controls and hotkeys (Milestone 15)
 
-- **Live:** строка статуса сессии + STT в `LiveControlBar`; «Старт сессии» только из `idle`; «Пауза» при активном mock/Deepgram; «Возобновить STT» после паузы по последнему движку (`localStorage` `interviewforge.lastSttEngine`). Горячие клавиши при **фокусе окна** и **не** в поле ввода: Esc — авария (стоп STT + сброс и перерегистрация каналов); Ctrl+Shift+S — переключение STT; Ctrl+Shift+D / R — Deep Think / перегенерация при тех же условиях, что и кнопки.
+- **Live:** строка статуса сессии + STT в `LiveControlBar`; «Подготовить Live» только из `idle`; «Пауза» при активном mock/Deepgram; «Возобновить STT» после паузы по последнему движку (`localStorage` `interviewforge.lastSttEngine`). Горячие клавиши при **фокусе окна** и **не** в поле ввода: Esc — авария (стоп STT + сброс и перерегистрация каналов); Ctrl+Shift+S — переключение STT; Ctrl+Shift+D / R — Deep Think / перегенерация при тех же условиях, что и кнопки.
 - **Поверх окон:** `App.tsx` + `@tauri-apps/api/window` `setAlwaysOnTop`, чекбокс в rail, Ctrl+Shift+H; персист `interviewforge.alwaysOnTop`; capabilities `core:window:allow-set-always-on-top` и `allow-is-always-on-top`.
 - **Practice:** Esc и кнопка — сброс IPC-каналов подсказки без mock/Deepgram; Ctrl+Shift+D/R как в Live для LLM.
 

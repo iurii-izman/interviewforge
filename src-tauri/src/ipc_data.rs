@@ -239,12 +239,16 @@ impl From<Session> for SessionDto {
 pub struct CreateSessionDraftDto {
     pub profile_id: String,
     pub domain_profile_id: String,
+    /// When omitted, `default` preset is used.
+    #[serde(default)]
+    pub retention_mode: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValidationError {
     InvalidLanguage,
     EmptyProfileName,
+    InvalidRetentionMode,
 }
 
 pub fn validate_language(s: &str) -> Result<(), ValidationError> {
@@ -300,12 +304,16 @@ pub fn cheatsheet_from_update_dto(dto: CheatsheetDto, existing: Cheatsheet) -> C
     }
 }
 
-pub fn new_session_draft(profile_id: String, domain_profile_id: String) -> NewSession {
+pub fn new_session_draft(
+    profile_id: String,
+    domain_profile_id: String,
+    retention_mode: String,
+) -> NewSession {
     NewSession {
         profile_id: profile_id.trim().to_string(),
         domain_profile_id: domain_profile_id.trim().to_string(),
         status: SessionStatus::Draft,
-        retention_mode: "default".to_string(),
+        retention_mode,
         started_at: db::now_rfc3339(),
         notes: String::new(),
         tags: String::new(),
@@ -413,6 +421,58 @@ impl From<CostEvent> for CostEventReviewDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ReviewNamedCountDto {
+    pub key: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewCostByEventTypeDto {
+    pub event_type: String,
+    pub total_usd: f64,
+    pub event_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionTimelineDto {
+    pub first_transcript_chunk_at: Option<String>,
+    pub last_transcript_chunk_at: Option<String>,
+    pub first_detected_question_at: Option<String>,
+    pub last_detected_question_at: Option<String>,
+    pub first_cost_event_at: Option<String>,
+    pub last_cost_event_at: Option<String>,
+}
+
+/// Descriptive aggregates from persisted session rows only (R02); not scoring.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionAnalyticsDto {
+    pub transcript_chunk_count: usize,
+    pub transcript_final_chunk_count: usize,
+    pub transcript_partial_chunk_count: usize,
+    pub transcript_total_chars: usize,
+    pub transcript_timeline_span_sec: Option<f64>,
+    pub transcript_distinct_speakers: usize,
+    pub detected_question_count: usize,
+    pub questions_with_any_saved_response: usize,
+    pub questions_with_fast_hint_response: usize,
+    pub questions_with_deep_think_response: usize,
+    pub questions_without_saved_response: usize,
+    pub ai_response_total_count: usize,
+    pub ai_response_fast_count: usize,
+    pub ai_response_deep_think_count: usize,
+    pub hint_coverage_ratio: Option<f64>,
+    pub question_type_counts: Vec<ReviewNamedCountDto>,
+    pub detection_stage_counts: Vec<ReviewNamedCountDto>,
+    pub cost_by_event_type: Vec<ReviewCostByEventTypeDto>,
+    pub detection_confidence_average: Option<f64>,
+    pub timeline: ReviewSessionTimelineDto,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReviewBundleDto {
     pub session: SessionDto,
     pub profile_name: String,
@@ -421,4 +481,5 @@ pub struct ReviewBundleDto {
     pub questions: Vec<DetectedQuestionReviewDto>,
     pub cost_events: Vec<CostEventReviewDto>,
     pub cost_total_usd: f64,
+    pub analytics: ReviewSessionAnalyticsDto,
 }

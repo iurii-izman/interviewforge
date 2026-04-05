@@ -94,6 +94,8 @@ export type SessionDto = {
 export type CreateSessionDraftDto = {
   profileId: string;
   domainProfileId: string;
+  /** When omitted, backend uses `default`. */
+  retentionMode?: string;
 };
 
 /** Review / export (Milestone 14) — mirrors `ipc_data` + `review_commands`. */
@@ -141,6 +143,50 @@ export type CostEventReviewDto = {
   createdAt: string;
 };
 
+export type ReviewNamedCountDto = {
+  key: string;
+  count: number;
+};
+
+export type ReviewCostByEventTypeDto = {
+  eventType: string;
+  totalUsd: number;
+  eventCount: number;
+};
+
+export type ReviewSessionTimelineDto = {
+  firstTranscriptChunkAt: string | null;
+  lastTranscriptChunkAt: string | null;
+  firstDetectedQuestionAt: string | null;
+  lastDetectedQuestionAt: string | null;
+  firstCostEventAt: string | null;
+  lastCostEventAt: string | null;
+};
+
+/** Local aggregates from SQLite rows; no scoring. Mirror `review_analytics.rs`. */
+export type ReviewSessionAnalyticsDto = {
+  transcriptChunkCount: number;
+  transcriptFinalChunkCount: number;
+  transcriptPartialChunkCount: number;
+  transcriptTotalChars: number;
+  transcriptTimelineSpanSec: number | null;
+  transcriptDistinctSpeakers: number;
+  detectedQuestionCount: number;
+  questionsWithAnySavedResponse: number;
+  questionsWithFastHintResponse: number;
+  questionsWithDeepThinkResponse: number;
+  questionsWithoutSavedResponse: number;
+  aiResponseTotalCount: number;
+  aiResponseFastCount: number;
+  aiResponseDeepThinkCount: number;
+  hintCoverageRatio: number | null;
+  questionTypeCounts: ReviewNamedCountDto[];
+  detectionStageCounts: ReviewNamedCountDto[];
+  costByEventType: ReviewCostByEventTypeDto[];
+  detectionConfidenceAverage: number | null;
+  timeline: ReviewSessionTimelineDto;
+};
+
 export type ReviewBundleDto = {
   session: SessionDto;
   profileName: string;
@@ -149,6 +195,7 @@ export type ReviewBundleDto = {
   questions: DetectedQuestionReviewDto[];
   costEvents: CostEventReviewDto[];
   costTotalUsd: number;
+  analytics: ReviewSessionAnalyticsDto;
 };
 
 /** Mirrors `stream_events.rs` — internally tagged by `kind` (camelCase). */

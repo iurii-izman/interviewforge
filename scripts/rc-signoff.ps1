@@ -9,21 +9,21 @@ Set-Location $Root
 function Invoke-Pnpm {
   param(
     [string]$Label,
-    [string[]]$Args
+    [string[]]$PnpmArgs
   )
   Write-Host ""
   Write-Host "=== $Label ===" -ForegroundColor Cyan
-  & pnpm @Args
+  & pnpm @PnpmArgs
   if ($LASTEXITCODE -ne 0) {
     Write-Host "FAILED: $Label (exit $LASTEXITCODE)" -ForegroundColor Red
     exit $LASTEXITCODE
   }
 }
 
-Invoke-Pnpm "pnpm rust:deps" @("rust:deps")
-Invoke-Pnpm "pnpm verify" @("verify")
-Invoke-Pnpm "pnpm promptfoo:eval:full" @("promptfoo:eval:full")
-Invoke-Pnpm "pnpm observability:report" @("observability:report")
+Invoke-Pnpm "pnpm run rust:deps" @("run", "rust:deps")
+Invoke-Pnpm "pnpm run verify" @("run", "verify")
+Invoke-Pnpm "pnpm run promptfoo:eval:full" @("run", "promptfoo:eval:full")
+Invoke-Pnpm "pnpm run observability:report" @("run", "observability:report")
 
 Write-Host ""
 Write-Host "=== runtime-b02-report.ps1 ===" -ForegroundColor Cyan

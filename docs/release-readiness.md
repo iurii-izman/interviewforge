@@ -64,7 +64,7 @@ Use the table in [`smoke-checks.md`](smoke-checks.md) § *Manual — critical pa
 **Human-only (not replaced by scripts):**
 
 - Install/run the **production-style bundle** after `pnpm tauri build` (smoke: app starts, no obvious broken shell).
-- Spot-check **copy/compliance** against [`copy-sheet.md`](copy-sheet.md).
+- Spot-check **copy/compliance** against [`copy-sheet.md`](copy-sheet.md); для публичного RC — согласованность onboarding / пустых состояний с `docs/tasks.md` § R05.
 - If you rely on telemetry for this release: confirm **Sentry** and/or **Langfuse** in vendor dashboards after a controlled session ([`sentry.md`](sentry.md), [`langfuse.md`](langfuse.md)); the observability report JSON is **not** delivery proof.
 
 ---
@@ -77,6 +77,7 @@ Use the table in [`smoke-checks.md`](smoke-checks.md) § *Manual — critical pa
 | MCP workstation preflight | `pnpm mcp:precheck` — [`mcp-setup.md`](mcp-setup.md) |
 | Deepgram local log bundle | `pnpm deepgram:evidence` — [`runtime-bringup.md`](runtime-bringup.md) |
 | Benchmark row scaffold (after lane 3) | `pnpm benchmark:evidence` — [`benchmarks.md`](benchmarks.md) |
+| Retention presets (truthful limits) | [`retention-presets.md`](retention-presets.md) |
 | Weekly metrics snapshot | `pnpm metrics:weekly` — [`weekly-benchmark-loop.md`](weekly-benchmark-loop.md) |
 | Langfuse / Sentry | Env-gated; see [`runtime-observability.md`](runtime-observability.md) |
 

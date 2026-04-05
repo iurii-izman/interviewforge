@@ -14,8 +14,10 @@ mod practice_commands;
 mod prompt_commands;
 mod prompt_paths;
 mod question_detector;
+mod review_analytics;
 mod review_commands;
 mod review_markdown;
+mod retention_preset;
 mod settings;
 mod stream_commands;
 mod stream_events;
@@ -81,6 +83,7 @@ pub fn run() {
             data_commands::create_session_draft,
             data_commands::list_sessions_for_profile,
             data_commands::update_session_notes,
+            data_commands::update_session_retention,
             review_commands::review_bundle_for_session,
             review_commands::review_export_markdown,
             stream_commands::register_stream_channels,

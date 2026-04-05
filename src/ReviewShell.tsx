@@ -1,7 +1,15 @@
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
-import type { ProfileDto, ReviewBundleDto, SessionDto } from "./contracts";
+import type { ProfileDto, ReviewBundleDto, ReviewNamedCountDto, SessionDto } from "./contracts";
 import { errorMessage } from "./contracts";
+import {
+  normalizeRetentionMode,
+  retentionPresetLabel,
+  retentionPresetShortHelp,
+  reviewUiShowHintBodies,
+  reviewUiShowQuestionText,
+  reviewUiShowTranscript,
+} from "./retentionPolicy";
 
 function downloadMarkdownFile(filename: string, body: string) {
   const blob = new Blob([body], { type: "text/markdown;charset=utf-8" });
@@ -40,6 +48,10 @@ export default function ReviewShell() {
     }
     return new Set(b.questions.map((q) => q.transcriptChunkId));
   });
+
+  const retentionPreset = createMemo(() =>
+    normalizeRetentionMode(bundle()?.session.retentionMode ?? "default"),
+  );
 
   async function loadProfiles() {
     const list = await invoke<ProfileDto[]>("list_profiles");
@@ -151,8 +163,9 @@ export default function ReviewShell() {
     <section class="shell shell-review">
       <h2 class="shell-heading">Разбор сессии</h2>
       <p class="shell-lead">
-        Данные только из локальной SQLite: транскрипт, зафиксированные вопросы, сохранённые подсказки и события
-        стоимости. Экспорт — один файл Markdown на диск через загрузку (без облака и PDF).
+        Локальный разбор после сессии: транскрипт, вопросы, подсказки и стоимость из SQLite на вашем диске. «Структура
+        сессии» — только описательные числа для рефлексии (не оценка ответа и не сравнение с другими). Экспорт — один файл
+        Markdown через загрузку браузера (без облака и PDF).
       </p>
 
       <Show when={error()}>
@@ -171,7 +184,10 @@ export default function ReviewShell() {
       </Show>
 
       <Show when={!loadingList() && profiles().length === 0}>
-        <p class="settings-muted">Нет профилей — создайте профиль в «База знаний».</p>
+        <p class="empty-state-hint" data-testid="review-empty-no-profiles">
+          Нет данных для разбора: сначала создайте <strong>профиль</strong> в «База знаний», проведите сессию в Live или
+          Практике, затем вернитесь сюда.
+        </p>
       </Show>
 
       <Show when={profiles().length > 0}>
@@ -259,11 +275,178 @@ export default function ReviewShell() {
                   {b().costTotalUsd.toFixed(4)} USD
                 </li>
                 <li>
-                  <strong>Строк транскрипта:</strong> {b().transcript.length} ·{" "}
-                  <strong>вопросов:</strong> {b().questions.length} · <strong>событий стоимости:</strong>{" "}
-                  {b().costEvents.length}
+                  <strong>Пресет хранения:</strong> {retentionPresetLabel(retentionPreset())} (
+                  <code>{retentionPreset()}</code>)
                 </li>
               </ul>
+            </section>
+
+            <Show when={retentionPreset() !== "default"}>
+              <p class="settings-muted review-retention-note" data-testid="review-retention-note">
+                {retentionPresetShortHelp(retentionPreset())} Подробнее:{" "}
+                <code>docs/retention-presets.md</code>.
+              </p>
+            </Show>
+
+            <section
+              class="review-section"
+              aria-label="Структура сессии"
+              data-testid="review-session-analytics"
+            >
+              <h3 class="shell-sub">Структура сессии</h3>
+              <Show when={retentionPreset() === "minimal_session_record"}>
+                <p class="settings-muted review-analytics-lead">
+                  При пресете «Минимальная запись» числа ниже отражают фактические строки в SQLite; текст транскрипта,
+                  формулировок и подсказок в следующих разделах скрыт в интерфейсе.
+                </p>
+              </Show>
+              <p class="settings-muted review-analytics-lead">
+                Подсчёты по сохранённым строкам в SQLite. «Покрытие подсказками» — доля зафиксированных вопросов, у
+                которых есть хотя бы один сохранённый ответ ассистента (fast / regenerate или Deep Think).
+              </p>
+              {(() => {
+                const a = b().analytics;
+                const spanLabel =
+                  a.transcriptTimelineSpanSec != null ? `${a.transcriptTimelineSpanSec.toFixed(1)} с` : "н/д";
+                const coverageLabel =
+                  a.hintCoverageRatio != null
+                    ? `${Math.round(a.hintCoverageRatio * 100)}%`
+                    : "н/д (нет вопросов)";
+                return (
+                  <>
+                    <div class="review-analytics-grid">
+                      <div class="review-analytics-card">
+                        <div class="review-analytics-card-title">Транскрипт</div>
+                        <ul class="review-analytics-list">
+                          <li>
+                            Чанков: {a.transcriptChunkCount} (final {a.transcriptFinalChunkCount}, partial{" "}
+                            {a.transcriptPartialChunkCount})
+                          </li>
+                          <li>Символов (оценка): {a.transcriptTotalChars}</li>
+                          <li>Диапазон таймкодов: {spanLabel}</li>
+                          <li>Меток speaker: {a.transcriptDistinctSpeakers}</li>
+                        </ul>
+                      </div>
+                      <div class="review-analytics-card">
+                        <div class="review-analytics-card-title">Вопросы и подсказки</div>
+                        <ul class="review-analytics-list">
+                          <li>Зафиксировано вопросов: {a.detectedQuestionCount}</li>
+                          <li>С сохранённым ответом ассистента: {a.questionsWithAnySavedResponse}</li>
+                          <li>Без сохранённого ответа: {a.questionsWithoutSavedResponse}</li>
+                          <li>С fast / regenerate: {a.questionsWithFastHintResponse}</li>
+                          <li>С Deep Think: {a.questionsWithDeepThinkResponse}</li>
+                          <li>
+                            <strong>Покрытие подсказками:</strong> {coverageLabel}
+                          </li>
+                          <li>
+                            Сохранённых ответов (ai_response): {a.aiResponseTotalCount} · fast{" "}
+                            {a.aiResponseFastCount} · Deep Think {a.aiResponseDeepThinkCount}
+                          </li>
+                        </ul>
+                      </div>
+                      <div class="review-analytics-card">
+                        <div class="review-analytics-card-title">Детектор (эвристика)</div>
+                        <ul class="review-analytics-list">
+                          <li>
+                            Средняя уверенность:{" "}
+                            {a.detectionConfidenceAverage != null
+                              ? a.detectionConfidenceAverage.toFixed(2)
+                              : "н/д"}
+                          </li>
+                          <li class="settings-muted">
+                            Не отражает качество вашего ответа интервьюеру — только число из детектора в момент
+                            записи.
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div class="review-analytics-row">
+                      <div class="review-analytics-col">
+                        <h4 class="review-analytics-sub">Распределение по типу вопроса</h4>
+                        <Show
+                          when={a.questionTypeCounts.length > 0}
+                          fallback={<p class="settings-muted">Нет данных.</p>}
+                        >
+                          <ul class="review-analytics-kv">
+                            <For each={a.questionTypeCounts}>
+                              {(row: ReviewNamedCountDto) => (
+                                <li>
+                                  <span class="review-analytics-k">{row.key}</span>
+                                  <span class="review-analytics-v">{row.count}</span>
+                                </li>
+                              )}
+                            </For>
+                          </ul>
+                        </Show>
+                      </div>
+                      <div class="review-analytics-col">
+                        <h4 class="review-analytics-sub">Этапы детекции</h4>
+                        <Show
+                          when={a.detectionStageCounts.length > 0}
+                          fallback={<p class="settings-muted">Нет данных.</p>}
+                        >
+                          <ul class="review-analytics-kv">
+                            <For each={a.detectionStageCounts}>
+                              {(row: ReviewNamedCountDto) => (
+                                <li>
+                                  <span class="review-analytics-k">{row.key}</span>
+                                  <span class="review-analytics-v">{row.count}</span>
+                                </li>
+                              )}
+                            </For>
+                          </ul>
+                        </Show>
+                      </div>
+                    </div>
+
+                    <h4 class="review-analytics-sub">Стоимость по типу события (cost_event)</h4>
+                    <Show
+                      when={a.costByEventType.length > 0}
+                      fallback={<p class="settings-muted">Нет записей cost_event.</p>}
+                    >
+                      <div class="review-table-wrap">
+                        <table class="review-cost-table" data-testid="review-analytics-cost-by-type">
+                          <thead>
+                            <tr>
+                              <th>Тип</th>
+                              <th>Событий</th>
+                              <th>USD (сумма)</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <For each={a.costByEventType}>
+                              {(row) => (
+                                <tr>
+                                  <td>{row.eventType}</td>
+                                  <td>{row.eventCount}</td>
+                                  <td>{row.totalUsd.toFixed(4)}</td>
+                                </tr>
+                              )}
+                            </For>
+                          </tbody>
+                        </table>
+                      </div>
+                    </Show>
+
+                    <h4 class="review-analytics-sub">Временная шкала (created_at в БД)</h4>
+                    <dl class="review-analytics-dl">
+                      <dt>Транскрипт</dt>
+                      <dd>
+                        {a.timeline.firstTranscriptChunkAt ?? "—"} → {a.timeline.lastTranscriptChunkAt ?? "—"}
+                      </dd>
+                      <dt>Вопросы</dt>
+                      <dd>
+                        {a.timeline.firstDetectedQuestionAt ?? "—"} → {a.timeline.lastDetectedQuestionAt ?? "—"}
+                      </dd>
+                      <dt>Стоимость</dt>
+                      <dd>
+                        {a.timeline.firstCostEventAt ?? "—"} → {a.timeline.lastCostEventAt ?? "—"}
+                      </dd>
+                    </dl>
+                  </>
+                );
+              })()}
             </section>
 
             <section class="review-section" aria-label="Заметки и теги">
@@ -304,32 +487,42 @@ export default function ReviewShell() {
             <section class="review-section" aria-label="Транскрипт">
               <h3 class="shell-sub">Транскрипт</h3>
               <Show
-                when={b().transcript.length > 0}
-                fallback={<p class="settings-muted">Пусто.</p>}
+                when={reviewUiShowTranscript(retentionPreset())}
+                fallback={
+                  <p class="settings-muted">
+                    По пресету «{retentionPresetLabel(retentionPreset())}» строки сырого транскрипта здесь не
+                    показываются. Данные могут оставаться в локальной SQLite; экспорт Markdown следует тому же пресету.
+                  </p>
+                }
               >
-                <ul class="review-transcript-list">
-                  <For each={b().transcript}>
-                    {(line) => (
-                      <li
-                        class={`review-transcript-item ${line.isPartial ? "is-partial" : ""} ${
-                          questionChunkIds().has(line.id) ? "has-question" : ""
-                        }`}
-                      >
-                        <div class="review-transcript-meta">
-                          <span class="review-transcript-speaker">{line.speaker}</span>
-                          <span class="review-transcript-time">
-                            {line.startSec.toFixed(1)}s–{line.endSec.toFixed(1)}s
-                          </span>
-                          {line.isPartial ? <span class="review-badge">partial</span> : null}
-                          {questionChunkIds().has(line.id) ? (
-                            <span class="review-badge review-badge-q">вопрос</span>
-                          ) : null}
-                        </div>
-                        <pre class="review-transcript-text">{line.text}</pre>
-                      </li>
-                    )}
-                  </For>
-                </ul>
+                <Show
+                  when={b().transcript.length > 0}
+                  fallback={<p class="settings-muted">Пусто.</p>}
+                >
+                  <ul class="review-transcript-list">
+                    <For each={b().transcript}>
+                      {(line) => (
+                        <li
+                          class={`review-transcript-item ${line.isPartial ? "is-partial" : ""} ${
+                            questionChunkIds().has(line.id) ? "has-question" : ""
+                          }`}
+                        >
+                          <div class="review-transcript-meta">
+                            <span class="review-transcript-speaker">{line.speaker}</span>
+                            <span class="review-transcript-time">
+                              {line.startSec.toFixed(1)}s–{line.endSec.toFixed(1)}s
+                            </span>
+                            {line.isPartial ? <span class="review-badge">partial</span> : null}
+                            {questionChunkIds().has(line.id) ? (
+                              <span class="review-badge review-badge-q">вопрос</span>
+                            ) : null}
+                          </div>
+                          <pre class="review-transcript-text">{line.text}</pre>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
               </Show>
             </section>
 
@@ -347,7 +540,16 @@ export default function ReviewShell() {
                       <span class="review-badge">этап {q.detectionStage}</span>
                       <span class="settings-muted">увер. {q.confidence.toFixed(2)}</span>
                     </header>
-                    <p class="review-question-body">{q.normalizedText}</p>
+                    <Show
+                      when={reviewUiShowQuestionText(retentionPreset())}
+                      fallback={
+                        <p class="settings-muted">
+                          Текст вопроса скрыт пресетом «{retentionPresetLabel(retentionPreset())}».
+                        </p>
+                      }
+                    >
+                      <p class="review-question-body">{q.normalizedText}</p>
+                    </Show>
                     <Show
                       when={q.responses.length > 0}
                       fallback={<p class="settings-muted">Нет сохранённых ответов ассистента.</p>}
@@ -359,14 +561,24 @@ export default function ReviewShell() {
                               Ответ {j() + 1}: {r.provider} · {r.model}
                               {r.isDeepThink ? " · Deep Think" : ""} · ~${r.estimatedCostUsd.toFixed(4)}
                             </div>
-                            <div class="review-hint-block">
-                              <span class="hint-section-label">[ANSWER]</span>
-                              <pre class="hint-pre">{r.answerText}</pre>
-                            </div>
-                            <div class="review-hint-block">
-                              <span class="hint-section-label">[ADVICE]</span>
-                              <p class="hint-advice">{r.adviceText}</p>
-                            </div>
+                            <Show
+                              when={reviewUiShowHintBodies(retentionPreset())}
+                              fallback={
+                                <p class="settings-muted">
+                                  Тексты [ANSWER]/[ADVICE] скрыты пресетом «
+                                  {retentionPresetLabel(retentionPreset())}».
+                                </p>
+                              }
+                            >
+                              <div class="review-hint-block">
+                                <span class="hint-section-label">[ANSWER]</span>
+                                <pre class="hint-pre">{r.answerText}</pre>
+                              </div>
+                              <div class="review-hint-block">
+                                <span class="hint-section-label">[ADVICE]</span>
+                                <p class="hint-advice">{r.adviceText}</p>
+                              </div>
+                            </Show>
                           </div>
                         )}
                       </For>

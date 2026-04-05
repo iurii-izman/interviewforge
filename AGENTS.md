@@ -20,6 +20,8 @@ Windows-first, local-first **Tauri 2** app: live interview support, practice, an
 | Product spec | [`docs/spec.md`](docs/spec.md) |
 | Milestones | [`docs/tasks.md`](docs/tasks.md) |
 | Release candidate (RC) sign-off | [`docs/release-readiness.md`](docs/release-readiness.md) |
+| Live inspect / debug (R03) | [`docs/runtime-observability.md`](docs/runtime-observability.md) § In-app inspect / debug |
+| Retention presets (R04) | [`docs/retention-presets.md`](docs/retention-presets.md) |
 | LLM routing (app aliases / paths) | [`docs/llm-routing.md`](docs/llm-routing.md) |
 | LiteLLM proxy / local-first / optional Ollama·OpenRouter | [`docs/local-models.md`](docs/local-models.md), [`config/litellm/README.md`](config/litellm/README.md) |
 | Benchmarks + measured discipline | [`docs/benchmarks.md`](docs/benchmarks.md), `pnpm benchmark:evidence` after lane 3 |
@@ -44,7 +46,7 @@ Windows-first, local-first **Tauri 2** app: live interview support, practice, an
 
 ## Observability (optional)
 
-Non-blocking Sentry / Langfuse: [`docs/runtime-observability.md`](docs/runtime-observability.md). Config: `pnpm observability:report`, `pnpm observability:check`.
+Non-blocking Sentry / Langfuse: [`docs/runtime-observability.md`](docs/runtime-observability.md). Config: `pnpm observability:report`, `pnpm observability:check`. **Live:** optional inspect panel (same doc, § In-app inspect / debug).
 
 ## Delivery
 

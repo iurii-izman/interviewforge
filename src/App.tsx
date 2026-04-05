@@ -55,7 +55,21 @@ export default function App() {
       <aside class="app-rail" aria-label="Основная навигация">
         <div class="app-brand">
           <span class="app-brand-name">InterviewForge</span>
-          <span class="app-brand-tag">локально-first</span>
+          <span class="app-brand-tag">данные локально</span>
+        </div>
+        <div class="app-rail-start" role="note">
+          <p class="app-rail-start-title">С чего начать</p>
+          <ol class="app-rail-start-list">
+            <li>
+              <strong>Настройки</strong> — URL LiteLLM и ключи (Deepgram для live STT; mock работает без ключа).
+            </li>
+            <li>
+              <strong>База знаний</strong> — профиль и черновик сессии.
+            </li>
+            <li>
+              <strong>Live</strong> или <strong>Практика</strong> — подсказки; в Live затем запуск STT.
+            </li>
+          </ol>
         </div>
         <nav class="app-rail-nav">
           <RailBtn

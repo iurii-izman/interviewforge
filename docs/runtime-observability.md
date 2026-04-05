@@ -14,6 +14,10 @@ How optional monitoring fits next to the rest of the verification model. **Nothi
 
 Frontend Sentry is **implemented**, not “planned.” It is **off** until `VITE_SENTRY_DSN` is provided to Vite (e.g. `.env.local`). A machine with only `SENTRY_DSN` has native capture only — that is expected.
 
+## In-app inspect / debug (R03)
+
+On **Live**, an optional checkbox **«Режим диагностики Live»** (`LiveInspectPanel`) shows a compact, local-only snapshot: IPC readiness, session UI state, selected session id, STT engine flags, last question/hint/status/cost line items, LiteLLM base URL and default model ids from settings, and whether Deepgram / LiteLLM proxy **credentials exist** in the OS store (never the secret values). It includes copy actions for session id and a plain-text summary. This is **support-oriented** and does **not** replace full machine reports (`pnpm observability:report`, `runtime-b02-report.ps1`, etc.); see [`release-readiness.md`](release-readiness.md) for RC bundles.
+
 ## Promptfoo
 
 - **Role:** deterministic prompt/output contract regression (automation lane). **CI:** `pnpm promptfoo:eval` (compact). **Deeper:** `pnpm promptfoo:eval:full` + [`promptfoo-suites.md`](promptfoo-suites.md).

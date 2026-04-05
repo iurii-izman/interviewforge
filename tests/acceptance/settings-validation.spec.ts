@@ -5,6 +5,8 @@ test("settings rejects URL credentials and saves valid non-secret fields", async
   await gotoApp(page);
   await openRail(page, "rail-settings", "Настройки");
 
+  await expect(page.getByTestId("settings-rc-checklist")).toBeVisible();
+
   await page.getByTestId("settings-litellm-base-url").fill("https://user:pass@example.com");
   await page.getByTestId("settings-save").click();
   await expect(page.getByRole("alert")).toContainText("URL не должен содержать логин и пароль");

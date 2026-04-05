@@ -10,6 +10,7 @@ use crate::ipc_data::{
     AiResponseReviewDto, DetectedQuestionReviewDto, ReviewBundleDto, SessionDto,
     TranscriptChunkReviewDto,
 };
+use crate::review_analytics::compute_review_session_analytics;
 use crate::review_markdown::render_review_markdown;
 
 fn map_not_found() -> UiError {
@@ -95,6 +96,8 @@ fn build_review_bundle(db: &Db, session_id: &str) -> Result<ReviewBundleDto, UiE
         .cost_events_sum_usd_for_session(sid)
         .map_err(map_db_err)?;
 
+    let analytics = compute_review_session_analytics(&transcript, &questions, &cost_events);
+
     Ok(ReviewBundleDto {
         session,
         profile_name,
@@ -103,6 +106,7 @@ fn build_review_bundle(db: &Db, session_id: &str) -> Result<ReviewBundleDto, UiE
         questions,
         cost_events,
         cost_total_usd,
+        analytics,
     })
 }
 

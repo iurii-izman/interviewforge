@@ -120,6 +120,21 @@ export default function SettingsForm() {
         ответ по-прежнему нужно вам.
       </p>
 
+      <div class="settings-rc-checklist" data-testid="settings-rc-checklist" role="region" aria-label="Перед первым запуском">
+        <p class="settings-rc-checklist-title">Перед первым запуском Live / Практики</p>
+        <ol class="settings-rc-checklist-list">
+          <li>
+            <strong>LiteLLM</strong> — укажите рабочий base URL (шлюз должен быть доступен с этой машины).
+          </li>
+          <li>
+            <strong>Ключ LiteLLM</strong> — сохраните, если шлюз требует авторизацию.
+          </li>
+          <li>
+            <strong>Ключ Deepgram</strong> — нужен для live STT; для демо достаточно <strong>Mock STT</strong> на экране Live.
+          </li>
+        </ol>
+      </div>
+
       <Show when={loading()}>
         <p class="settings-muted">Загрузка…</p>
       </Show>

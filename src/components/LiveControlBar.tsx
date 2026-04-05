@@ -120,9 +120,9 @@ export default function LiveControlBar(props: {
           class="btn-primary"
           disabled={!props.canStartSession}
           onClick={() => props.onStartSession()}
-          title="Готовит live-режим без STT. STT запускается отдельно или горячей клавишей Ctrl+Shift+S."
+          title="Включает режим Live для выбранной сессии без запуска STT. Затем запустите Mock или Deepgram или используйте Ctrl+Shift+S."
         >
-          Старт сессии
+          Подготовить Live
         </button>
         <button
           data-testid="live-resume-session"

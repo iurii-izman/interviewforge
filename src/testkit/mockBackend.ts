@@ -18,6 +18,14 @@ import {
   type TranscriptChunkReviewDto,
   type TranscriptStreamEvent,
 } from "../contracts";
+import { buildReviewSessionAnalytics } from "../reviewAnalytics";
+import {
+  exportIncludesHintBodies,
+  exportIncludesQuestionText,
+  exportIncludesTranscript,
+  normalizeRetentionMode,
+  type RetentionPresetId,
+} from "../retentionPolicy";
 
 type ChannelLike<T> = {
   send: (message: T) => void | Promise<void>;
@@ -65,7 +73,8 @@ function requireSessionId(value: string): string {
 }
 
 function renderReviewMarkdown(bundle: ReviewBundleDto): string {
-  return [
+  const preset = normalizeRetentionMode(bundle.session.retentionMode);
+  const lines: string[] = [
     "# InterviewForge — разбор сессии",
     "",
     "> Локальный экспорт без секретов.",
@@ -73,23 +82,35 @@ function renderReviewMarkdown(bundle: ReviewBundleDto): string {
     `- Профиль: ${bundle.profileName}`,
     `- Домен: ${bundle.domainName}`,
     `- Сессия: ${bundle.session.id}`,
+    `- Пресет: ${preset}`,
     `- Стоимость: $${bundle.costTotalUsd.toFixed(4)}`,
     "",
     "## Транскрипт",
-    ...bundle.transcript.map((line) => `- ${line.speaker}: ${line.text}`),
-    "",
-    "## Вопросы",
-    ...bundle.questions.flatMap((q, index) => [
-      `### ${index + 1}. ${q.questionType}`,
-      q.normalizedText,
-      ...q.responses.flatMap((r) => [
-        `- ${r.provider} · ${r.model} · $${r.estimatedCostUsd.toFixed(4)}`,
-        `  ANSWER: ${r.answerText}`,
-        `  ADVICE: ${r.adviceText}`,
-      ]),
-    ]),
-    "",
-  ].join("\n");
+  ];
+  if (exportIncludesTranscript(preset)) {
+    lines.push(...bundle.transcript.map((line) => `- ${line.speaker}: ${line.text}`));
+  } else {
+    lines.push("_(транскрипт не включён в экспорт по пресету)_");
+  }
+  lines.push("", "## Вопросы");
+  bundle.questions.forEach((q, index) => {
+    lines.push(`### ${index + 1}. ${q.questionType}`);
+    if (exportIncludesQuestionText(preset)) {
+      lines.push(q.normalizedText);
+    } else {
+      lines.push("_(текст вопроса не включён)_");
+    }
+    q.responses.forEach((r) => {
+      lines.push(`- ${r.provider} · ${r.model} · $${r.estimatedCostUsd.toFixed(4)}`);
+      if (exportIncludesHintBodies(preset)) {
+        lines.push(`  ANSWER: ${r.answerText}`, `  ADVICE: ${r.adviceText}`);
+      } else {
+        lines.push("  _(подсказка не включена)_");
+      }
+    });
+    lines.push("");
+  });
+  return lines.join("\n");
 }
 
 function validateSettings(dto: AppSettingsDto): void {
@@ -210,7 +231,7 @@ class MockBackend {
         profileId,
         domainProfileId: domainId,
         status: "ended",
-        retentionMode: "local",
+        retentionMode: "default",
         startedAt: createdAt,
         endedAt: createdAt,
         notes: "Seed review notes",
@@ -221,7 +242,7 @@ class MockBackend {
         profileId,
         domainProfileId: domainId,
         status: "draft",
-        retentionMode: "local",
+        retentionMode: "default",
         startedAt: createdAt,
         endedAt: null,
         notes: "",
@@ -611,19 +632,44 @@ class MockBackend {
       }
       case "create_session_draft": {
         const dto = args.dto ?? args;
+        const raw = String(dto.retentionMode ?? "default").trim();
+        const allowed: RetentionPresetId[] = [
+          "default",
+          "keep_summary_drop_transcript",
+          "keep_transcript_local",
+          "minimal_session_record",
+        ];
+        if (!allowed.includes(raw as RetentionPresetId)) {
+          err("INVALID_RETENTION_MODE", "Неизвестный пресет хранения.");
+        }
         const id = this.nextId("session");
         this.sessions.unshift({
           id,
           profileId: String(dto.profileId ?? ""),
           domainProfileId: String(dto.domainProfileId ?? ""),
           status: "draft",
-          retentionMode: "local",
+          retentionMode: raw,
           startedAt: nowIso(),
           endedAt: null,
           notes: "",
           tags: "",
         });
         return id;
+      }
+      case "update_session_retention": {
+        const session = this.getSession(String(args.sessionId ?? ""));
+        const raw = String(args.retentionMode ?? "").trim();
+        const allowed: RetentionPresetId[] = [
+          "default",
+          "keep_summary_drop_transcript",
+          "keep_transcript_local",
+          "minimal_session_record",
+        ];
+        if (!allowed.includes(raw as RetentionPresetId)) {
+          err("INVALID_RETENTION_MODE", "Неизвестный пресет хранения.");
+        }
+        session.retentionMode = raw;
+        return null;
       }
       case "list_sessions_for_profile":
         return clone(this.sessions.filter((item) => item.profileId === String(args.profileId ?? "")));
@@ -652,14 +698,19 @@ class MockBackend {
             responses: this.aiResponses.filter((response) => response.detectedQuestionId === item.id),
           }));
         const costEvents = this.costEvents.filter((item) => item.sessionId === sessionId);
+        const transcriptDto = clone(transcript.map(({ sessionId: _sid, ...rest }) => rest));
+        const questionsDto = clone(questions);
+        const costEventsDto = clone(costEvents);
+        const analytics = buildReviewSessionAnalytics(transcriptDto, questionsDto, costEventsDto);
         return {
           session,
           profileName: profile.name,
           domainName: domain?.name ?? "(domain missing)",
-          transcript: clone(transcript.map(({ sessionId: _sid, ...rest }) => rest)),
-          questions: clone(questions),
-          costEvents: clone(costEvents),
+          transcript: transcriptDto,
+          questions: questionsDto,
+          costEvents: costEventsDto,
           costTotalUsd: this.sessionCostTotal(sessionId),
+          analytics,
         } satisfies ReviewBundleDto;
       }
       case "review_export_markdown": {

@@ -11,6 +11,8 @@ test("review flow shows bundle, saves notes and exports markdown", async ({ page
   await page.getByTestId("review-save-notes").click();
   await expect(page.getByRole("status")).toContainText("сохранены");
   await expect(page.getByTestId("review-cost-table")).toBeVisible();
+  await expect(page.getByTestId("review-session-analytics")).toBeVisible();
+  await expect(page.getByTestId("review-analytics-cost-by-type")).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByTestId("review-export-markdown").click();

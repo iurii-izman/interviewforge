@@ -211,7 +211,7 @@ Expected:
 
 ## Deepgram runtime diagnostics (DG-03)
 
-Repeatable troubleshooting without extra telemetry: the native backend appends lines to a **local file** (no API keys in messages).
+Repeatable troubleshooting without extra telemetry: the native backend appends lines to a **local file** (no API keys in messages). On **Live**, the optional in-app checkbox **«Режим диагностики Live»** repeats this path as a reminder (see [`runtime-observability.md`](runtime-observability.md) § In-app inspect / debug); log content is still read via the commands below or Explorer.
 
 | Item | Location |
 |------|----------|
