@@ -1,17 +1,19 @@
-# Runs per-file Promptfoo configs (echo = prompt text); keep list in sync with prompts/*.md coverage.
+# Runs per-file Promptfoo configs (echo = prompt text). Domain yaml set must mirror prompts/*.md
+# (enforced by scripts/check-prompt-domain-coverage.ps1).
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
+$coverage = Join-Path $PSScriptRoot "check-prompt-domain-coverage.ps1"
+& pwsh -NoLogo -NoProfile -File $coverage
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
 $configs = @(
-  "promptfooconfig.domain-behavioral.yaml",
-  "promptfooconfig.domain-technical-crm.yaml",
-  "promptfooconfig.domain-coding.yaml",
-  "promptfooconfig.domain-case-study.yaml",
-  "promptfooconfig.domain-practice.yaml",
-  "promptfooconfig.domain-review.yaml",
-  "promptfooconfig.domain-hint.yaml",
-  "promptfooconfig.domain-classifier.yaml"
+  Get-ChildItem -LiteralPath $repoRoot -Filter "promptfooconfig.domain-*.yaml" -File |
+    Sort-Object Name |
+    ForEach-Object { $_.Name }
 )
 
 foreach ($c in $configs) {

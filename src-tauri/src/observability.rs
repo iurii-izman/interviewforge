@@ -11,13 +11,17 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use serde_json::json;
 use uuid::Uuid;
 
-/// Metadata for one completed LLM call (SQLite persistence + future Langfuse spans).
+/// Metadata for one completed LLM call (SQLite persistence + Langfuse ingestion).
+///
+/// Field meanings align with `docs/langfuse.md` and the `obsSchemaVersion` sent in payloads.
 #[derive(Debug, Clone)]
-#[allow(dead_code)] // Fields consumed when Langfuse HTTP is wired; kept stable for M11+.
 pub struct LlmObservation {
+    /// Stable path label: `hint_fast`, `hint_deep`, `classifier`.
     pub path_type: &'static str,
     pub session_id: String,
     pub detected_question_id: Option<String>,
+    /// Optional id tying a trace to app rows (e.g. hint / `ai_response` id); classifier may omit.
+    pub correlation_id: Option<String>,
     pub provider: String,
     pub model: String,
     pub prompt_tokens: i32,
@@ -50,6 +54,10 @@ pub fn init_runtime() {
                 ..Default::default()
             },
         ));
+        sentry::configure_scope(|scope| {
+            scope.set_tag("app.layer", "tauri");
+            scope.set_tag("runtime.layer", "rust");
+        });
         std::mem::forget(guard);
     }
 }
@@ -75,6 +83,8 @@ fn emit_langfuse_async(obs: LlmObservation) {
         );
         let endpoint = format!("{}/api/public/ingestion", base_url.trim_end_matches('/'));
         let total_tokens = obs.prompt_tokens.saturating_add(obs.completion_tokens);
+        let app_release = option_env!("CARGO_PKG_VERSION").unwrap_or("unknown");
+        let env_label = runtime_environment();
 
         let payload = json!({
             "batch": [
@@ -87,12 +97,17 @@ fn emit_langfuse_async(obs: LlmObservation) {
                         "timestamp": now,
                         "name": obs.path_type,
                         "sessionId": obs.session_id,
-                        "environment": runtime_environment(),
+                        "environment": env_label,
                         "metadata": {
                             "provider": obs.provider,
                             "model": obs.model,
                             "pathType": obs.path_type,
                             "detectedQuestionId": obs.detected_question_id,
+                            "correlationId": obs.correlation_id,
+                            "outcome": "success",
+                            "obsSchemaVersion": 1,
+                            "appRelease": app_release,
+                            "runtimeLayer": "rust",
                         }
                     }
                 },
@@ -108,7 +123,7 @@ fn emit_langfuse_async(obs: LlmObservation) {
                         "completionStartTime": now,
                         "endTime": now,
                         "model": obs.model,
-                        "environment": runtime_environment(),
+                        "environment": env_label,
                         "usage": {
                             "promptTokens": obs.prompt_tokens,
                             "completionTokens": obs.completion_tokens,
@@ -119,8 +134,18 @@ fn emit_langfuse_async(obs: LlmObservation) {
                         },
                         "metadata": {
                             "provider": obs.provider,
+                            "model": obs.model,
                             "pathType": obs.path_type,
                             "detectedQuestionId": obs.detected_question_id,
+                            "correlationId": obs.correlation_id,
+                            "outcome": "success",
+                            "obsSchemaVersion": 1,
+                            "appRelease": app_release,
+                            "runtimeLayer": "rust",
+                            "promptTokens": obs.prompt_tokens,
+                            "completionTokens": obs.completion_tokens,
+                            "totalTokens": total_tokens,
+                            "estimatedCostUsd": obs.estimated_cost_usd,
                         }
                     }
                 }
@@ -157,7 +182,15 @@ pub fn on_llm_completed(obs: &LlmObservation) {
 }
 
 /// LiteLLM call failed after retries / circuit; tags only (no bodies, no keys).
-pub fn on_llm_transport_failure(failure_kind: &str, path_type: Option<&str>) {
+///
+/// `stable_failure_code` should match `hint_failure_code` / `LITELLM_*` strings for dashboard filters.
+/// `session_id` links the event to the same `sessionId` used in Langfuse when hints succeed.
+pub fn on_llm_transport_failure(
+    failure_kind: &str,
+    path_type: Option<&str>,
+    stable_failure_code: Option<&str>,
+    session_id: Option<&str>,
+) {
     if failure_kind.is_empty() {
         return;
     }
@@ -166,10 +199,20 @@ pub fn on_llm_transport_failure(failure_kind: &str, path_type: Option<&str>) {
         if let Some(p) = path_type {
             scope.set_tag("llm.path_type", p);
         }
+        if let Some(code) = stable_failure_code.filter(|c| !c.is_empty()) {
+            scope.set_tag("llm.failure_code", code);
+        }
+        if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
+            scope.set_tag("app.session_id", sid);
+        }
     });
     let suffix = path_type.map(|p| format!(" ({p})")).unwrap_or_default();
+    let code_hint = stable_failure_code
+        .filter(|c| !c.is_empty())
+        .map(|c| format!(" [{c}]"))
+        .unwrap_or_default();
     sentry::capture_message(
-        &format!("LiteLLM call failed{suffix}: {failure_kind}"),
+        &format!("LiteLLM call failed{suffix}{code_hint}: {failure_kind}"),
         sentry::Level::Warning,
     );
 }

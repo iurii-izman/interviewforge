@@ -24,6 +24,9 @@ export function initFrontendSentry(): void {
     sendDefaultPii: false,
   });
 
+  Sentry.setTag("app.layer", "frontend");
+  Sentry.setTag("runtime.layer", "browser");
+
   initialized = true;
 }
 

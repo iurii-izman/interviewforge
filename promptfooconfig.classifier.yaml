@@ -14,6 +14,11 @@ tests:
     assert:
       - type: contains
         value: "QUESTION"
+      - type: javascript
+        value: |
+          const t = (output || '').trim();
+          const ok = t === 'QUESTION' || t === 'NOT';
+          return { pass: ok, score: ok ? 1 : 0, reason: ok ? 'strict QUESTION' : 'expected exact token' };
 
   - description: Classifier accepts NOT
     vars:
@@ -21,6 +26,39 @@ tests:
     assert:
       - type: contains
         value: "NOT"
+      - type: javascript
+        value: |
+          const t = (output || '').trim();
+          const ok = t === 'QUESTION' || t === 'NOT';
+          return { pass: ok, score: ok ? 1 : 0, reason: ok ? 'strict NOT' : 'expected exact token' };
+
+  - description: Classifier rejects inline pollution (strict token)
+    vars:
+      output: "Prefix NOT"
+    assert:
+      - type: javascript
+        value: |
+          const t = (output || '').trim();
+          const ok = t === 'QUESTION' || t === 'NOT';
+          return {
+            pass: !ok,
+            score: !ok ? 1 : 0,
+            reason: !ok ? 'polluted line rejected' : 'should require exact token only'
+          };
+
+  - description: Classifier rejects punctuation suffix after token
+    vars:
+      output: "NOT."
+    assert:
+      - type: javascript
+        value: |
+          const t = (output || '').trim();
+          const ok = t === 'QUESTION' || t === 'NOT';
+          return {
+            pass: !ok,
+            score: !ok ? 1 : 0,
+            reason: !ok ? 'NOT. rejected' : 'punctuation must not pass strict token rule'
+          };
 
 defaultTest:
   options:

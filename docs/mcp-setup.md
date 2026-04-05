@@ -16,9 +16,34 @@ MCP servers extend **Cursor** (and similar clients that read `.cursor/mcp.json`)
 | **Baseline** | [`.cursor/mcp.json`](../.cursor/mcp.json) | Yes | Small committed set: same for every clone; **no secrets, no `env` blocks**. |
 | **Local overrides** | `.cursor/mcp.local.json` | No (gitignored) | PATs, allowlisted paths, experimental or high-trust servers. |
 | **Copy-paste recipes** | [`docs/mcp-local-recipes.md`](mcp-local-recipes.md) | Yes | Valid JSON fragments; not loaded by Cursor until copied into local file. |
-| **Example local file** | [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json) | Yes | GitHub PAT template only; **never** put a real token in this path. |
+| **Example local file (GitHub)** | [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json) | Yes | GitHub PAT template only; **never** put a real token in this path. |
+| **Extended template (placeholders)** | [`.cursor/mcp.local.extended.example.json`](../.cursor/mcp.local.extended.example.json) | Yes | Optional workstation servers (`filesystem`, `memory`, …) with `REPLACE_*` placeholders only. |
 
 **Merge intent:** local `mcpServers` entries **override or add** by server **id**. Servers defined only in `mcp.json` remain unless fully replaced by a same-id block in local (verify in your Cursor version). **Do not** commit `.cursor/mcp.local.json`.
+
+---
+
+## Local-only MCP activation runbook
+
+Follow in order; stop when your tier is enough for the task.
+
+1. **Baseline** — After clone, [`.cursor/mcp.json`](../.cursor/mcp.json) is already present. In **Cursor**, open MCP settings and ensure the four baseline servers are available (restart Cursor after Node/toolchain changes).
+2. **Toolchain** — From repo root: `pnpm mcp:precheck` (validates JSON, baseline ids, no `env` in committed baseline).
+3. **GitHub (optional)** — Copy [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json) → `.cursor/mcp.local.json`, set a real PAT (or rely on `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment), restart Cursor. See Recipe 1 in [`mcp-local-recipes.md`](mcp-local-recipes.md).
+4. **Extended workstation (optional)** — Merge entries from [`mcp-local-recipes.md`](mcp-local-recipes.md) and/or [`.cursor/mcp.local.extended.example.json`](../.cursor/mcp.local.extended.example.json) into **one** `mcpServers` object in `.cursor/mcp.local.json`. Replace every `REPLACE_*` and path with **your** machine values. Use the **canonical server ids** in the table below.
+5. **Sanity (optional)** — `pnpm mcp:local-report` lists server **ids** present in `mcp.local.json` only (no secret values).
+6. **Linear (optional)** — Complete OAuth in Cursor for the committed `linear` entry when you need backlog tools.
+7. **Playwright (optional)** — Enable the baseline `playwright` server when UI automation is in scope; disable when idle.
+
+**Canonical extended server ids** (local-only; must not appear in committed `.cursor/mcp.json`):
+
+| Server id | Role |
+|-----------|------|
+| `filesystem` | Allowlisted directory access |
+| `memory` | Vendor memory / persistent agent notes |
+| `sqlite-dev` | Dev SQLite file (high trust) |
+| `obsidian` | Vault path (high trust) |
+| `sentry-workstation` | Sentry **API** / triage MCP (not app DSN) |
 
 ---
 
@@ -30,7 +55,13 @@ From repo root:
 pnpm mcp:precheck
 ```
 
-Runs [`scripts/mcp-precheck.ps1`](../scripts/mcp-precheck.ps1): `node` / `npx` / `pnpm` on PATH; JSON validity; **committed baseline must not contain `env` on any server** (secrets stay local); optional `.cursor/mcp.local.json` shape only (**contents not printed**); required baseline server ids. Ends with **official links** for PAT, Linear, Cursor.
+Runs [`scripts/mcp-precheck.ps1`](../scripts/mcp-precheck.ps1): `node` / `npx` / `pnpm` on PATH; JSON validity; **committed baseline must not contain `env` on any server** (secrets stay local); optional `.cursor/mcp.local.json` shape only (**contents not printed**); required baseline server ids; **reports which canonical extended ids are present** in `mcp.local.json` (id names only). Ends with **official links** for PAT, Linear, Cursor.
+
+**Optional report-only:** `pnpm mcp:local-report` — lists all server ids defined in `mcp.local.json` without printing `env` values.
+
+**Placeholder / merge sanity:** `pnpm mcp:local-sanity` — warns if `REPLACE_*` or `YOUR_GITHUB_PAT` remain in `mcp.local.json` (still **no** secret values printed).
+
+**Operator bundle:** `pnpm operator:readiness` — JSON snapshot that includes MCP precheck + `mcp:local-sanity` + LiteLLM liveliness + explicit **human_only_actions** (see [`local-models.md`](local-models.md)).
 
 This does **not** enable servers in Cursor, create tokens, or install Playwright browsers.
 
@@ -73,7 +104,7 @@ Use this table before adding any server. **Undocumented servers are out of polic
 
 The following are **policy-approved as optional tooling** only when configured in **`mcp.local.json`** (or Cursor UI equivalents). They are **not** added to `.cursor/mcp.json` unless the project explicitly decides otherwise (rare; requires checklist + `ai-rules-base.md` §9).
 
-Naming: use **stable server ids** in your local file (examples below); Cursor merges by id.
+Use the **canonical server ids** in the [Local-only MCP activation runbook](#local-only-mcp-activation-runbook) table so docs, recipes ([`mcp-local-recipes.md`](mcp-local-recipes.md)), and `pnpm mcp:local-report` stay consistent. Cursor merges by **id**.
 
 ### Filesystem MCP
 
@@ -86,6 +117,7 @@ Naming: use **stable server ids** in your local file (examples below); Cursor me
 | **Enable when** | You need fast bulk reads and accept a **tight** directory list (prefer repo root only). |
 | **Keep disabled when** | Default daily coding; unclear allowlist; repo work fits normal editor tools; or you cannot bound paths. |
 
+**Canonical server id:** `filesystem`.  
 **Implementation note:** Common pattern is `@modelcontextprotocol/server-filesystem` with one or more **absolute** roots passed as args—use **your** clone path locally. See [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 5.
 
 ### Memory MCP
@@ -99,6 +131,7 @@ Naming: use **stable server ids** in your local file (examples below); Cursor me
 | **Enable when** | Long-running project context is worth the risk and you review/clear memory periodically. |
 | **Keep disabled when** | Security-sensitive work; you need reproducible agent behavior from repo state alone; or vendor is unclear. |
 
+**Canonical server id:** `memory`.  
 Recipe: [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 6.
 
 ### SQLite MCP
@@ -112,6 +145,7 @@ Recipe: [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 6.
 | **Enable when** | Disposable dev DB only; you accept read-only or tightly scoped queries; not on shared “real user” copies. |
 | **Keep disabled when** | You are unsure which file is open; CI parity matters; use `pnpm` + migrations + tests instead. |
 
+**Canonical server id:** `sqlite-dev`.  
 Recipe: [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 7.
 
 ### Obsidian MCP
@@ -125,6 +159,7 @@ Recipe: [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 7.
 | **Enable when** | You explicitly want agent access to **non-sensitive** process notes and use a **dedicated** vault path. |
 | **Keep disabled when** | Vault mixes sensitive and repo work; or promotion workflow is enough ([`obsidian-vault.md`](obsidian-vault.md)). |
 
+**Canonical server id:** `obsidian`.  
 Recipe: [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 8.
 
 ### Sentry MCP (admin / triage — not runtime)
@@ -140,6 +175,7 @@ Recipe: [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 8.
 
 **Invariant:** **Runtime** observability stays **out** of committed MCP baseline. Sentry **MCP** is an optional **admin** surface, not a substitute for app instrumentation.
 
+**Canonical server id:** `sentry-workstation` (distinct from app `SENTRY_DSN` / `VITE_SENTRY_DSN`).  
 Recipe: [`mcp-local-recipes.md`](mcp-local-recipes.md) Recipe 9.
 
 ---
@@ -165,7 +201,7 @@ Changing the baseline requires updating **`mcp.json`**, **this document**, and *
 
 - **Path:** `.cursor/mcp.local.json` — **gitignored**.  
 - **Use for:** GitHub PAT, Filesystem roots, Memory/SQLite/Obsidian/Sentry MCP, per-id overrides.  
-- **Start from:** [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json) + [`mcp-local-recipes.md`](mcp-local-recipes.md).
+- **Start from:** [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json) (GitHub) + optional [`.cursor/mcp.local.extended.example.json`](../.cursor/mcp.local.extended.example.json) + [`mcp-local-recipes.md`](mcp-local-recipes.md).
 
 ---
 
@@ -174,7 +210,7 @@ Changing the baseline requires updating **`mcp.json`**, **this document**, and *
 | Tier | Goal | You do (developer) | Repo already provides |
 |------|------|--------------------|------------------------|
 | **0** | Clone works without MCP | Nothing | Baseline `mcp.json` |
-| **1** | Tooling sanity | Install Node (`.nvmrc` / `engines`); `pnpm mcp:precheck` | Precheck + docs |
+| **1** | Tooling sanity | Install Node (`.nvmrc` / `engines`); `pnpm mcp:precheck`; optional `pnpm mcp:local-report` after local file exists | Precheck + docs |
 | **2** | GitHub from agent | PAT + Recipe 1 / env | Example + recipes |
 | **3** | Linear from agent | OAuth in Cursor | Baseline URL |
 | **4** | Browser automation | Enable Playwright MCP when needed | Baseline entry |
@@ -256,6 +292,17 @@ Workflow commands (Promptfoo, CI, etc.) are **not** MCP servers unless explicitl
 - **Creating/storing** PATs and org tokens.  
 - **Choosing** allowlisted paths for Filesystem / SQLite / Obsidian MCP.  
 - **Network/proxy** policy.
+
+### What the repo (and AI) can prepare vs what it cannot
+
+| Prepared safely in git / scripts | Not automatable from the repo |
+|----------------------------------|-------------------------------|
+| `.cursor/mcp.json` baseline, example json, recipes, `pnpm mcp:precheck` | Logging into GitHub/Linear/Sentry vendors |
+| `pnpm mcp:local-sanity` placeholder warnings | Pasting real tokens into `mcp.local.json` |
+| Documentation of canonical server ids | Deciding trust boundaries for Playwright / filesystem roots |
+| `pnpm operator:readiness` JSON structure | Confirming MCP tools work in **your** Cursor build |
+
+**Rule:** Any step that needs **your** credentials, **your** machine paths, or **your** org approval stays **human-only**; scripts only surface gaps.
 
 ---
 

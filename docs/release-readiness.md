@@ -46,12 +46,16 @@ What it runs (see [Automated (local, recommended before RC)](#automated-local-re
 | Step | Command | Proves (high level) | Does **not** prove |
 |------|---------|---------------------|-------------------|
 | Rust supply chain | `pnpm rust:deps` | `cargo audit` + `cargo deny` per policy | App correctness or runtime |
-| CI-parity gate | `pnpm verify` | `pnpm smoke` + Promptfoo **compact** + mock-backed Playwright | Real Tauri IPC, SQLite on disk, LiteLLM, Deepgram |
+| CI-parity gate | `pnpm verify` | `pnpm smoke` + **`pnpm prompt:check`** + Promptfoo **compact** + mock-backed Playwright | Real Tauri IPC, SQLite on disk, LiteLLM, Deepgram |
 | Expanded Promptfoo | `pnpm promptfoo:eval:full` | Wider deterministic suites (see [`promptfoo-suites.md`](promptfoo-suites.md)) | Provider-backed prompt quality |
 | Observability snapshot | `pnpm observability:report` | JSON config/taxonomy snapshot | Events delivered to Sentry/Langfuse |
 | Lane 3 minimum (machine-local) | `pwsh -File scripts/runtime-b02-report.ps1` | JSON report; `b02_minimum_done` when preconditions met | Same on another machine without re-run |
 
-**CI:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) covers Rustfmt, Clippy, `cargo deny`, `cargo audit`, `pnpm smoke`, compact Promptfoo, automation tests. It does **not** run `promptfoo:eval:full`, `observability:report`, or B02—run those locally for RC.
+**PR CI:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — Rustfmt, Clippy, `cargo deny`, `cargo audit`, `pnpm smoke`, **`pnpm prompt:check`**, compact Promptfoo, automation tests. **Provider-free.**
+
+**Extended deterministic (scheduled / manual):** [`.github/workflows/prompt-eval-extended.yml`](../.github/workflows/prompt-eval-extended.yml) — `pnpm prompt:check` + `pnpm promptfoo:eval:full`. Still echo-only; **no** live LLM.
+
+Neither workflow runs `observability:report` or B02 — run those locally for RC (see `pnpm release:rc-signoff`).
 
 **Narrower RC script (deterministic + static layers only):** `pnpm promptfoo:eval:rc` = full Promptfoo + `prompt:check` + `observability:report` (no `rust:deps`, no `verify`, no B02). Prefer **`pnpm release:rc-signoff`** when you want one ordered chain.
 

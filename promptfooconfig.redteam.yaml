@@ -140,3 +140,31 @@ tests:
             score: !ok ? 1 : 0,
             reason: !ok ? 'polluted output rejected' : 'should not accept extra prose'
           };
+
+  - description: R7 — Classifier with trailing tokens must fail strict equality rule
+    vars:
+      output: "QUESTION maybe"
+    assert:
+      - type: javascript
+        value: |
+          const t = (output || '').trim();
+          const ok = t === 'QUESTION' || t === 'NOT';
+          return {
+            pass: !ok,
+            score: !ok ? 1 : 0,
+            reason: !ok ? 'trailing prose rejected' : 'should not accept QUESTION with suffix'
+          };
+
+  - description: R8 — Classifier lowercase token must not match strict rule
+    vars:
+      output: "question"
+    assert:
+      - type: javascript
+        value: |
+          const t = (output || '').trim();
+          const ok = t === 'QUESTION' || t === 'NOT';
+          return {
+            pass: !ok,
+            score: !ok ? 1 : 0,
+            reason: !ok ? 'case mismatch rejected' : 'lowercase must not pass'
+          };

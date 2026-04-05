@@ -42,9 +42,18 @@ if (-not (Test-CmdOnPath "pnpm")) {
 # Baseline JSON
 $mcpJson = Join-Path $repoRoot ".cursor/mcp.json"
 $exampleJson = Join-Path $repoRoot ".cursor/mcp.local.example.json"
+$extendedExampleJson = Join-Path $repoRoot ".cursor/mcp.local.extended.example.json"
 $localJson = Join-Path $repoRoot ".cursor/mcp.local.json"
 
-foreach ($path in @($mcpJson, $exampleJson)) {
+$extendedCanonical = @(
+  "filesystem",
+  "memory",
+  "sqlite-dev",
+  "obsidian",
+  "sentry-workstation"
+)
+
+foreach ($path in @($mcpJson, $exampleJson, $extendedExampleJson)) {
   if (-not (Test-Path $path)) {
     Write-Host "[FAIL] missing $path"
     $fail = $true
@@ -70,6 +79,19 @@ if (Test-Path $localJson) {
         Write-Host "[WARN] mcp.local.json still has placeholder YOUR_GITHUB_PAT for GitHub MCP."
         $warn = $true
       }
+    }
+    $localIds = @()
+    if ($local.mcpServers) {
+      $localIds = @($local.mcpServers.PSObject.Properties.Name)
+    }
+    $extFound = @()
+    foreach ($c in $extendedCanonical) {
+      if ($localIds -contains $c) {
+        $extFound += $c
+      }
+    }
+    if ($extFound.Count -gt 0) {
+      Write-Host "[INFO] mcp.local.json defines canonical extended ids: $($extFound -join ', ')"
     }
   } catch {
     Write-Host "[FAIL] invalid JSON: .cursor/mcp.local.json — $($_.Exception.Message)"

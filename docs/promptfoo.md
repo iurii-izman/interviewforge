@@ -11,24 +11,28 @@ Promptfoo provides **deterministic** prompt and output-contract regression check
 ```powershell
 pnpm exec promptfoo --version
 pnpm exec promptfoo auth whoami
+pnpm prompt:check
 pnpm promptfoo:eval
+pnpm promptfoo:domain:coverage
 pnpm promptfoo:eval:domains
 pnpm promptfoo:eval:redteam
 pnpm promptfoo:eval:full
 pnpm promptfoo:eval:rc
-pnpm prompt:check
 ```
+
+**Gate map (PR / nightly / RC):** [`promptfoo-suites.md`](promptfoo-suites.md) § *Quality gates*.
 
 ## Scope (summary)
 
 | Command | What it checks |
 |---------|----------------|
+| `pnpm prompt:check` | PowerShell static checks on `prompts/` (`scripts/check-prompt-layer.ps1`). **Part of `pnpm verify` and default CI.** |
 | `pnpm promptfoo:eval` | **Compact** — `prompts/hint.md` + synthetic `[TYPE]` / `[ANSWER]` / `[ADVICE]` via echo (`promptfooconfig.yaml`). **Used in `pnpm verify`.** |
-| `pnpm promptfoo:eval:domains` | Each `promptfooconfig.domain-*.yaml` / `scripts/promptfoo-domain-eval.ps1` — domain markdown markers. |
+| `pnpm promptfoo:domain:coverage` | Ensures each `prompts/*.md` has a matching `promptfooconfig.domain-*.yaml` and no orphans (`scripts/check-prompt-domain-coverage.ps1`). |
+| `pnpm promptfoo:eval:domains` | Runs every domain yaml after the coverage check (`scripts/promptfoo-domain-eval.ps1`). |
 | `pnpm promptfoo:eval:redteam` | Deterministic adversarial vectors — `promptfooconfig.redteam.yaml` (echo + javascript asserts). |
 | `pnpm promptfoo:eval:full` | Expanded + domains + classifier + **red-team** (still echo-only). |
 | `pnpm promptfoo:eval:rc` | Full + `prompt:check` + `observability:report` JSON — **report-only** for telemetry config; does not call Langfuse API. |
-| `pnpm prompt:check` | PowerShell static checks on `prompts/` (`scripts/check-prompt-layer.ps1`). |
 
 Evals assume **cwd = repo root** so `prompt_path` / `file://` resolve.
 

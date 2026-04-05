@@ -91,7 +91,7 @@ The Vite dev server uses port **1420** (see `vite.config.ts`).
 - [Engineering metrics](docs/engineering-metrics.md) — quality / speed / cost / reliability pillars; [weekly loop](docs/weekly-benchmark-loop.md); `pnpm metrics:weekly`
 - [Workstation hardening](docs/workstation-hardening.md) — 8 GB RAM, `src-tauri/.cargo/config.toml`
 - [LLM routing](docs/llm-routing.md) — app-side LiteLLM aliases, hint / classifier / deep think paths
-- [Local-first models / LiteLLM proxy](docs/local-models.md) — operator config, Ollama·OpenRouter options, secrets model; [`config/litellm/`](config/litellm/README.md)
+- [Local-first models / LiteLLM proxy](docs/local-models.md) — operator runbook, Ollama·OpenRouter options, secrets model; [`config/litellm/`](config/litellm/README.md); health `pnpm litellm:health`, snapshot `pnpm operator:readiness`
 - [Verification lanes](docs/verification-lanes.md)
 - [Rust dependency security](docs/rust-dependency-security.md) — `pnpm rust:deps` (audit + deny); policy in `src-tauri/deny.toml`
 - [Release readiness / RC sign-off](docs/release-readiness.md)
@@ -100,7 +100,7 @@ The Vite dev server uses port **1420** (see `vite.config.ts`).
 - [Promptfoo](docs/promptfoo.md) — [eval suites / CI vs full / RC](docs/promptfoo-suites.md)
 - [Langfuse](docs/langfuse.md)
 - [Sentry](docs/sentry.md)
-- [MCP setup](docs/mcp-setup.md) — baseline vs local classes, extended servers (Filesystem, Memory, SQLite, Obsidian, Sentry admin); [recipes](docs/mcp-local-recipes.md); `pnpm mcp:precheck`
+- [MCP setup](docs/mcp-setup.md) — baseline vs local classes, extended servers (Filesystem, Memory, SQLite, Obsidian, Sentry admin); [recipes](docs/mcp-local-recipes.md); `pnpm mcp:precheck`, `pnpm mcp:local-sanity`
 - [Obsidian vault](docs/obsidian-vault.md) — `Interviewforge-obsidian/` starter + templates; promotion → git is canonical
 - [Runtime Observability](docs/runtime-observability.md)
 

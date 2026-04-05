@@ -48,6 +48,11 @@ All names below match **`observability.rs`** JSON today. Langfuse UI may normali
 | `metadata.model` | Model id reported for the call | **Model attribution**. |
 | `metadata.pathType` | Same as `name` | Redundant stable key for filters. |
 | `metadata.detectedQuestionId` | SQLite id or null | **Question linkage**; `null` when absent. |
+| `metadata.correlationId` | Hint / `ai_response` id or null | Ties trace to app rows; classifier often `null`. |
+| `metadata.outcome` | Always `success` on this path | Failures are not ingested here (see Sentry `on_llm_transport_failure`). |
+| `metadata.obsSchemaVersion` | Integer | `1` today — bump when payload shape changes. |
+| `metadata.appRelease` | `CARGO_PKG_VERSION` | Correlates with Sentry `release` on native builds. |
+| `metadata.runtimeLayer` | `rust` | Distinguishes from future browser-side spans. |
 
 ### Generation (`generation-create` body)
 
@@ -63,8 +68,16 @@ All names below match **`observability.rs`** JSON today. Langfuse UI may normali
 | `usage.totalTokens` | Sum | `prompt + completion` (saturating). |
 | `costDetails.total` | `estimated_cost_usd` | **Cost attribution** (USD). |
 | `metadata.provider` | Provider string | |
+| `metadata.model` | Same as top-level `model` | Duplicated for Langfuse filter UX. |
 | `metadata.pathType` | `path_type` | |
 | `metadata.detectedQuestionId` | Option | Same as trace metadata. |
+| `metadata.correlationId` | Option | Same as trace. |
+| `metadata.outcome` | `success` | |
+| `metadata.obsSchemaVersion` | `1` | |
+| `metadata.appRelease` | Crate version | |
+| `metadata.runtimeLayer` | `rust` | |
+| `metadata.promptTokens` / `completionTokens` / `totalTokens` | Integers | Mirror top-level `usage` for metadata-only dashboards. |
+| `metadata.estimatedCostUsd` | Float | Mirror `costDetails.total`. |
 
 ### `path_type` enum (stable strings)
 
@@ -94,7 +107,7 @@ There is **no** separate span per retry internally; one batch per successful `on
 ## Verification (truthful split)
 
 1. **Configuration snapshot (repo-safe)**  
-   `pnpm observability:report` — see `langfuse.*` and `langfuse_taxonomy` (field reference). Confirms env presence, **not** HTTP success.
+   `pnpm observability:report` — see `langfuse.*`, `langfuse.taxonomy`, and `observability_roll_up`. Confirms env presence, **not** HTTP success.
 
 2. **Manual proof (dashboard)**  
    Run a real hint under `pnpm tauri dev` with all `LANGFUSE_*` set; open Langfuse and find traces by `sessionId` / `path_type`. Optional: `pnpm observability:report -SessionId "<id>" -WriteReport` for a dated JSON artifact (reminder string only).

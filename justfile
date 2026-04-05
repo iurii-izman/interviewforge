@@ -37,11 +37,26 @@ promptfoo-whoami:
 promptfoo-eval:
   pnpm exec promptfoo eval -c promptfooconfig.yaml
 
+promptfoo-eval-full:
+  pnpm promptfoo:eval:full
+
+prompt-domain-coverage:
+  pnpm promptfoo:domain:coverage
+
 observability-check:
   pwsh -NoLogo -NoProfile -File scripts/check-observability.ps1
 
 observability-report:
   pnpm observability:report
+
+litellm-health:
+  pnpm litellm:health
+
+operator-readiness:
+  pnpm operator:readiness
+
+mcp-local-sanity:
+  pnpm mcp:local-sanity
 
 deepgram-evidence:
   pnpm deepgram:evidence

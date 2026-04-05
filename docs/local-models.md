@@ -20,6 +20,78 @@ Changing only `docs/local-models.md` or example yaml does **not** change app beh
 
 ---
 
+## LiteLLM proxy runbook (operator)
+
+### 1. Copy config (machine-local)
+
+1. Copy [`config/litellm/litellm_config.example.yaml`](../config/litellm/litellm_config.example.yaml) to a path **outside git** (or a gitignored file).
+2. Edit `model_list` so each `model_name` matches the **alias strings** the app will send (defaults in [`llm-routing.md`](llm-routing.md)), unless you intentionally change app settings to new aliases.
+3. Ensure `litellm_params.model` and `api_key` / `api_base` match your chosen upstream (Anthropic env, Ollama, OpenRouter, etc.).
+
+### 2. Export secrets in the proxy shell
+
+Upstream keys (e.g. `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`) belong in the **environment of the process that starts LiteLLM**, not in InterviewForge `settings.json`.
+
+### 3. Start LiteLLM
+
+Use the install path you prefer ([LiteLLM proxy docs](https://docs.litellm.ai/docs/proxy/deploy)). Listen on the host/port you will put in the app (default expectation: `http://127.0.0.1:4000`).  
+Details and patterns: [`config/litellm/README.md`](../config/litellm/README.md).
+
+### 4. Health-check the gateway
+
+```powershell
+pnpm litellm:health
+```
+
+Uses `GET {base}/health/liveliness`. Optional: set `LITELLM_BASE_URL` if the proxy is not on `http://127.0.0.1:4000`.  
+**Green** = HTTP listener responds; **not** proof that aliases or upstream keys work.
+
+On Windows, if `litellm` fails during startup with a console `UnicodeEncodeError`, start it via:
+
+```powershell
+pnpm litellm:proxy:start
+```
+
+This helper forces UTF-8 console settings (`PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1`) before launching the proxy.
+
+### 5. Optional chat probe
+
+```powershell
+pwsh -File scripts/litellm-chat.ps1 -Model claude-haiku-4-5-20251001
+```
+
+(Adjust `-Model` to your alias.) Requires proxy up, correct keying, and a valid `model_list` entry.
+
+### 6. Point the app at the proxy
+
+1. **Настройки** → LiteLLM base URL = same origin as step 3.  
+2. Model fields empty → repo defaults apply; or set explicit aliases that exist in **your** `model_list`.  
+3. If the proxy uses `master_key`, store the bearer in Credential Manager (see [`runtime-bringup.md`](runtime-bringup.md)).
+
+### 7. Aggregated operator snapshot (report-only)
+
+```powershell
+pnpm operator:readiness
+```
+
+Emits JSON: MCP repo precheck, optional `mcp.local.json` placeholder warnings, LiteLLM liveliness, plus a **`human_only_actions`** list. **Exit code is always 0** — interpret via `overall_status` in the JSON.
+
+---
+
+## Human-only vs repo-prepared (boundary)
+
+| Repo / automation can provide | Human / live environment must provide |
+|------------------------------|----------------------------------------|
+| Example yaml, docs, `pnpm litellm:health`, `pnpm operator:readiness`, `litellm-chat.ps1` | Install and run LiteLLM (or Docker), choose port |
+| | Upstream accounts, billing, API keys in proxy env |
+| | Firewall / VPN / corporate proxy decisions |
+| | App settings + Credential Manager on the developer PC |
+| | Proof that a **specific** model alias works end-to-end (manual hint in app) |
+
+**Cursor / AI** should stop at generating configs and scripts; it must **not** pretend upstream keys, billing, or network policy are satisfied.
+
+---
+
 ## Cloud vs local workloads (conceptual)
 
 | Workload | Typical upstream | When |
@@ -105,12 +177,14 @@ Use OpenRouter when you want one key and many upstreams; still keep alias string
 
 ## Repo scripts (connectivity only)
 
-| Script | Proves |
-|--------|--------|
-| [`scripts/litellm-health.ps1`](../scripts/litellm-health.ps1) | Proxy liveliness endpoint |
+| Command / script | Proves |
+|------------------|--------|
+| `pnpm litellm:health` → [`scripts/litellm-health.ps1`](../scripts/litellm-health.ps1) | Proxy **`/health/liveliness`** (optional `LITELLM_BASE_URL`) |
 | [`scripts/litellm-chat.ps1`](../scripts/litellm-chat.ps1) | One `/v1/chat/completions` round-trip for a given **alias** |
+| `pnpm mcp:local-sanity` | `mcp.local.json` parses; warns on `REPLACE_*` / `YOUR_GITHUB_PAT` placeholders |
+| `pnpm operator:readiness` | JSON roll-up: MCP precheck + local sanity + LiteLLM liveliness + human-only reminders |
 
-They do **not** install LiteLLM or Ollama.
+They do **not** install LiteLLM, Ollama, or Cursor.
 
 ---
 

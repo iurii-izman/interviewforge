@@ -120,7 +120,8 @@ impl LlmHttpError {
         }
     }
 
-    /// Short tag for Sentry (no bodies, no secrets).
+    /// Short tag for Sentry `llm.failure_kind` (no bodies, no secrets).
+    /// Pair with stable `LITELLM_*` codes in `llm_commands::hint_failure_code` → Sentry `llm.failure_code`.
     pub fn observability_kind(&self) -> &'static str {
         match self {
             LlmHttpError::CircuitOpen => "circuit_open",

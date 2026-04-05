@@ -1,0 +1,22 @@
+---
+description: Execute one rollout block at a time from the Cursor autopilot plan
+globs:
+  - "docs/cursor-autopilot-rollout.md"
+  - "docs/**/*.md"
+  - "scripts/**/*"
+  - ".github/workflows/**/*"
+  - ".cursor/**/*"
+alwaysApply: false
+---
+When the human asks to continue the rollout or references a rollout block, read `docs/cursor-autopilot-rollout.md` first.
+
+Rules for rollout execution:
+
+- Execute **one block at a time** — treat “continue” or “next” as a **new** explicit block selection; do **not** start Block 2+ deliverables while Block *N* is still open unless the human names multiple blocks.
+- Stay inside the scope and file boundaries of the selected block (see that block’s Scope / Out of Scope in the rollout doc).
+- Do not silently mix deliverables from later blocks or expand into observability, CI gates, LiteLLM operator runbooks, etc., unless that block is the one selected.
+- Prefer additive, repo-native changes: docs, scripts, examples, checks, safe config.
+- Do not commit secrets, real tokens, machine-specific local paths, or fake successful integrations.
+- If a step requires real credentials, local installation, external service auth, or human approval, prepare everything possible in-repo and then stop at that boundary.
+- Run **only** the verification commands listed for the active block (see the rollout doc); do not substitute a heavier lane unless the human asks.
+- After finishing the block, update the **status table** and **Block Outcome Notes** in `docs/cursor-autopilot-rollout.md`.

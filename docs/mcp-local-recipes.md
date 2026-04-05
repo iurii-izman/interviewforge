@@ -1,9 +1,19 @@
 # MCP local override recipes (copy-paste)
 
 **Canonical guide:** [`mcp-setup.md`](mcp-setup.md) — baseline vs **extended** workstation MCP, class policy, risk.  
-**Gitignored target:** `.cursor/mcp.local.json` (start from [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json) for GitHub only).
+**Gitignored target:** `.cursor/mcp.local.json` (start from [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json) for GitHub only; optional **all-extended template:** [`.cursor/mcp.local.extended.example.json`](../.cursor/mcp.local.extended.example.json)).
 
 Cursor **merges** [`.cursor/mcp.json`](../.cursor/mcp.json) with `.cursor/mcp.local.json` by **server id**. Exact merge rules depend on Cursor version; use MCP UI if JSON merge surprises you.
+
+**Canonical extended server ids** (use these names in `mcp.local.json` so docs, recipes, and reports stay aligned):
+
+| Server id | Recipe |
+|-----------|--------|
+| `filesystem` | Recipe 5 |
+| `memory` | Recipe 6 |
+| `sqlite-dev` | Recipe 7 |
+| `obsidian` | Recipe 8 |
+| `sentry-workstation` | Recipe 9 |
 
 **Never commit** `.cursor/mcp.local.json`. **Never paste** real tokens into chat or issues. Replace every `...` / placeholder path with **your** machine values.
 
@@ -12,6 +22,34 @@ Cursor **merges** [`.cursor/mcp.json`](../.cursor/mcp.json) with `.cursor/mcp.lo
 ## Combining recipes
 
 Merge multiple `mcpServers` entries into **one** JSON object under a single `"mcpServers"` key. Example: GitHub (Recipe 1) + filesystem (Recipe 5) in the same file.
+
+### Merged example (placeholders only — safe to commit as documentation)
+
+Use this shape in `.cursor/mcp.local.json` after replacing every placeholder; do **not** commit the filled file.
+
+```json
+{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "YOUR_GITHUB_PAT"
+      }
+    },
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "REPLACE_WITH_ABSOLUTE_REPO_ROOT"
+      ]
+    }
+  }
+}
+```
+
+Run `pnpm mcp:local-sanity` after editing to catch leftover `REPLACE_*` / default PAT strings.
 
 ---
 
@@ -86,9 +124,9 @@ Vendor must document MCP over HTTPS/SSE. **Do not** embed API keys in committed 
 
 Official reference implementation (verify current args in upstream README): `@modelcontextprotocol/server-filesystem`. Extra args are typically **one or more absolute directory roots** the server may access.
 
-1. Choose **only** directories you accept exposing (prefer **single repo root**: `C:\Dev\interviewforge` on your machine).  
+1. Choose **only** directories you accept exposing (prefer **single repo root** — your clone path).  
 2. Do **not** use home directory, cloud-synced folders, or multiple unrelated trees without a reason.  
-3. Use a **new** server id (e.g. `filesystem`) so it does not collide with baseline ids.
+3. Use the canonical server id **`filesystem`** so it does not collide with baseline ids.
 
 ```json
 {
@@ -98,14 +136,14 @@ Official reference implementation (verify current args in upstream README): `@mo
       "args": [
         "-y",
         "@modelcontextprotocol/server-filesystem",
-        "C:\\Dev\\interviewforge"
+        "REPLACE_WITH_ABSOLUTE_REPO_ROOT"
       ]
     }
   }
 }
 ```
 
-Adjust the path to your clone. Forward slashes often work on Windows in Node tooling; use the form your environment accepts.
+Replace `REPLACE_WITH_ABSOLUTE_REPO_ROOT` with your real absolute path locally (e.g. Windows `D:\work\interviewforge` or WSL path if applicable). Forward slashes often work in Node tooling. **Never** commit the filled path to git inside tracked files — keep it in `.cursor/mcp.local.json` only.
 
 ---
 
@@ -118,10 +156,21 @@ There is **no** single standard package name across products. Some Cursor builds
 **Steps:**
 
 1. Read **your** Cursor / vendor docs for the supported Memory MCP and config shape.  
-2. Add **only** that config under `mcpServers` in `.cursor/mcp.local.json`.  
+2. Add **only** that config under `mcpServers` in `.cursor/mcp.local.json` using the canonical id **`memory`** (one `memory` entry; adjust `command` / `args` per vendor).  
 3. Periodically review or clear stored memory if content is sensitive.
 
 Do **not** paste memory dumps into issues or commits.
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "command": "npx",
+      "args": ["-y", "REPLACE_WITH_VENDOR_MEMORY_MCP_PACKAGE"]
+    }
+  }
+}
+```
 
 ---
 
@@ -195,10 +244,12 @@ This is **not** `SENTRY_DSN` / `VITE_SENTRY_DSN` (those are for **app runtime**)
 1. Create a token with **minimal org scopes** per Sentry docs.  
 2. Provide it via **environment** (preferred) or Cursor secret UI—**not** committed JSON if avoidable. If you must use `env` in `mcp.local.json`, keep the file gitignored and never commit.
 
+Use the canonical server id **`sentry-workstation`** so it is distinct from runtime DSN config and matches repo docs.
+
 ```json
 {
   "mcpServers": {
-    "sentry-admin": {
+    "sentry-workstation": {
       "command": "npx",
       "args": ["-y", "REPLACE_WITH_SENTRY_MCP_OR_VENDOR_PACKAGE"],
       "env": {

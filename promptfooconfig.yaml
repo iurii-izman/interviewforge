@@ -35,3 +35,16 @@ tests:
         value: "[ANSWER]"
       - type: contains
         value: "[ADVICE]"
+      - type: javascript
+        value: |
+          const o = output || '';
+          const ti = o.search(/\[TYPE\]/i);
+          const ai = o.search(/\[ANSWER\]/i);
+          const vi = o.search(/\[ADVICE\]/i);
+          if (ti < 0 || ai < 0 || vi < 0) {
+            return { pass: false, score: 0, reason: 'compact gate missing section header' };
+          }
+          if (!(ti < ai && ai < vi)) {
+            return { pass: false, score: 0, reason: 'compact gate sections out of order' };
+          }
+          return { pass: true, score: 1, reason: 'TYPE < ANSWER < ADVICE' };

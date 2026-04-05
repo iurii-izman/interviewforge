@@ -69,13 +69,15 @@ If `LANGFUSE_*` is set and you ran real hints: spot-check traces in the UI ([`la
 pnpm metrics:weekly
 ```
 
+Schema **`interviewforge.weekly_metrics.v2`**: includes git head, package version, **`observability_roll_up`** / **`observability_recommended_next_steps`** (from `pnpm observability:report`), and `litellm_health` boolean. Use it as a **repeatable weekly artifact** — paste into tickets or diff week-over-week in a private spreadsheet.
+
 Optional write to local `reports/` (gitignored):
 
 ```powershell
 pnpm metrics:weekly:save
 ```
 
-Review the JSON for regressions (e.g. repeated `litellm` health failures).
+Review the JSON for regressions (e.g. repeated `litellm` health failures or drift to `partially_configured` observability).
 
 ### 7. Scorecard reflection (5 min)
 

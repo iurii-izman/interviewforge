@@ -13,3 +13,5 @@ Do not claim measured performance unless it is benchmarked.
 Keep the MVP structure flat and avoid speculative abstractions.
 Use typed contracts, deterministic behavior, and explicit error states.
 Keep changes aligned with the current spec and task milestone.
+
+**Cursor autopilot rollout:** when working from [`docs/cursor-autopilot-rollout.md`](docs/cursor-autopilot-rollout.md), follow [`.cursor/rules/rollout-execution.mdc`](rollout-execution.mdc): one block per session, stay in scope, update that rollout doc when the block finishes.

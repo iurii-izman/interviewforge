@@ -1,0 +1,37 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "REPLACE_WITH_ABSOLUTE_REPO_ROOT"
+      ]
+    },
+    "memory": {
+      "command": "npx",
+      "args": ["-y", "REPLACE_WITH_VENDOR_MEMORY_MCP_PACKAGE"]
+    },
+    "sqlite-dev": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "REPLACE_WITH_SQLITE_MCP_PACKAGE",
+        "--database",
+        "REPLACE_WITH_ABSOLUTE_PATH_TO_DEV_SQLITE"
+      ]
+    },
+    "obsidian": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "REPLACE_WITH_OBSIDIAN_MCP_PACKAGE",
+        "REPLACE_WITH_ABSOLUTE_VAULT_ROOT"
+      ]
+    },
+    "sentry-workstation": {
+      "command": "npx",
+      "args": ["-y", "REPLACE_WITH_SENTRY_MCP_OR_VENDOR_PACKAGE"]
+    }
+  }
+}

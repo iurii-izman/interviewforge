@@ -290,7 +290,12 @@ fn run_hint_core(
             } else {
                 "hint_fast"
             };
-            on_llm_transport_failure(e.observability_kind(), Some(path));
+            on_llm_transport_failure(
+                e.observability_kind(),
+                Some(path),
+                Some(hint_failure_code(&e)),
+                Some(sid),
+            );
             let code = hint_failure_code(&e);
             let _ = h.send(HintStreamEvent::HintFailed {
                 session_id: sid.into(),
@@ -379,6 +384,7 @@ fn run_hint_core(
         },
         session_id: sid.into(),
         detected_question_id: Some(dqid.into()),
+        correlation_id: Some(hint_id.clone()),
         provider: PROVIDER_LITELLM.into(),
         model: model_reported,
         prompt_tokens,

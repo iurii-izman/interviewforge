@@ -1,4 +1,5 @@
 # Weekly engineering metrics snapshot — no paid services; stdout JSON.
+# Schema: interviewforge.weekly_metrics.v2 (observability_roll_up + artifact hints).
 # Optional: -Save writes to reports/weekly-metrics-YYYY-MM-DD.json (see .gitignore).
 # Does not run full pnpm verify by default (heavy). Use -RunVerify at your own cost.
 
@@ -30,11 +31,24 @@ if (-not $branch) { $branch = "unknown" }
 
 # Best-effort: observability JSON (no secrets in output beyond env presence flags)
 $obsJson = $null
+$obsRollup = $null
+$obsRecommended = @()
 try {
-  $obsRaw = & pwsh -NoLogo -NoProfile -File (Join-Path $repoRoot "scripts/observability-report.ps1") 2>&1 | Out-String
-  $obsJson = $obsRaw.Trim() | ConvertFrom-Json -Depth 12
+  $obsLines = & pwsh -NoLogo -NoProfile -File (Join-Path $repoRoot "scripts/observability-report.ps1") 2>&1
+  $obsText = ($obsLines | Where-Object { $_ -is [string] } | ForEach-Object { $_.TrimEnd() }) -join "`n"
+  $firstBrace = $obsText.IndexOf("{")
+  if ($firstBrace -ge 0) {
+    $obsText = $obsText.Substring($firstBrace)
+  }
+  $obsJson = $obsText.Trim() | ConvertFrom-Json -Depth 20
+  if ($obsJson.observability_roll_up) {
+    $obsRollup = $obsJson.observability_roll_up
+  }
+  if ($obsJson.recommended_next_steps) {
+    $obsRecommended = @($obsJson.recommended_next_steps)
+  }
 } catch {
-  $obsJson = @{ parse_error = $true }
+  $obsJson = @{ parse_error = $true; error = $_.Exception.Message }
 }
 
 $litellm = @{ ok = $false; error = $null }
@@ -60,11 +74,14 @@ if ($RunPromptfooCompact) {
 }
 
 $snapshot = [ordered]@{
-  schema = "interviewforge.weekly_metrics.v1"
+  schema = "interviewforge.weekly_metrics.v2"
   generated_at = $isoTs
   week_date = $isoDate
+  artifact_purpose = "Operational weekly snapshot: git/version + observability config roll-up + optional gates. Does not prove telemetry delivery."
   git = [ordered]@{ head = $head; branch = $branch }
   package_version = $pkgVersion
+  observability_roll_up = $obsRollup
+  observability_recommended_next_steps = @($obsRecommended)
   observability_report = $obsJson
   litellm_health = $litellm
   verify = $verify
@@ -74,7 +91,10 @@ $snapshot = [ordered]@{
     "docs/engineering-metrics.md",
     "docs/weekly-benchmark-loop.md",
     "docs/benchmarks.md",
-    "docs/model-task-scorecard.md"
+    "docs/model-task-scorecard.md",
+    "docs/runtime-observability.md",
+    "docs/langfuse.md",
+    "docs/sentry.md"
   )
 }
 

@@ -9,8 +9,28 @@ Optional runtime error monitoring for InterviewForge (Rust shell and browser UI)
 | Layer | Code | When it activates |
 |-------|------|-------------------|
 | **Rust / Tauri** | `src-tauri/src/observability.rs` → `init_runtime()` from `src-tauri/src/lib.rs` | `SENTRY_DSN` is non-empty in the **process environment** when the native binary starts. |
-| **Browser** | `src/sentry.ts` → `initFrontendSentry()` from `src/index.tsx` | `VITE_SENTRY_DSN` is non-empty in **`import.meta.env`** — Vite injects this from `.env*` and/or the environment **at dev server start / production build** time. |
+| **Browser** | `src/sentry.ts` → `initFrontendSentry()` from `src/index.tsx` | `VITE_SENTRY_DSN` is non-empty in **`import.meta.env`** — Vite injects this from `.env*` and/or the environment **at dev server start / production build** time. Tags `app.layer=frontend`, `runtime.layer=browser` are set after `Sentry.init`. |
 | **LLM / Langfuse bridge** | `on_llm_transport_failure` and Langfuse send failures in `observability.rs` | Emits Sentry messages **only if** a Rust Sentry client was initialized (DSN present at startup). |
+
+### Default tags (Rust native)
+
+When `SENTRY_DSN` is set, `init_runtime()` sets:
+
+| Tag | Value |
+|-----|--------|
+| `app.layer` | `tauri` |
+| `runtime.layer` | `rust` |
+
+### LLM transport failure tags (`on_llm_transport_failure`)
+
+Emitted from `src-tauri/src/llm_commands.rs` on LiteLLM errors (after retries). **No** request bodies or keys.
+
+| Tag | Example | Meaning |
+|-----|---------|--------|
+| `llm.failure_kind` | `timeout`, `circuit_open`, … | Short class from `LlmHttpError::observability_kind()` in `litellm.rs`. |
+| `llm.failure_code` | `LITELLM_TIMEOUT` | Stable `LITELLM_*` string from `hint_failure_code` — filter alongside Langfuse success paths. |
+| `llm.path_type` | `hint_fast`, `hint_deep` | Which user-facing path failed. |
+| `app.session_id` | app session uuid | Same session id Langfuse uses as `sessionId` on successful hint completions. |
 
 If the relevant DSN is missing, the corresponding layer is a no-op. No secrets are read from SQLite.
 

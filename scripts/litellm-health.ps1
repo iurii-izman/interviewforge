@@ -1,7 +1,17 @@
 param(
-  [string]$BaseUrl = "http://127.0.0.1:4000",
+  [string]$BaseUrl = "",
   [int]$TimeoutSec = 5
 )
+
+if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
+  $BaseUrl = [System.Environment]::GetEnvironmentVariable("LITELLM_BASE_URL", "Process")
+}
+if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
+  $BaseUrl = [System.Environment]::GetEnvironmentVariable("LITELLM_BASE_URL", "User")
+}
+if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
+  $BaseUrl = "http://127.0.0.1:4000"
+}
 
 $uri = [System.Uri]::new($BaseUrl.TrimEnd("/") + "/health/liveliness")
 

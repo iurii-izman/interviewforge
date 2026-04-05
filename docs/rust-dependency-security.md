@@ -2,6 +2,8 @@
 
 This document is the **human-readable policy** for Rust supply-chain checks. The **machine policy** lives in `src-tauri/deny.toml`.
 
+**Risk register (warnings inventory, owners, triggers):** [`rust-dependency-risk-register.md`](rust-dependency-risk-register.md).
+
 This is **not** a statement that all transitive crates are “clean”: Tauri pulls a large graph. We separate **what must fail CI**, **what developers must review**, and **what is accepted upstream noise** for a Windows-first desktop app.
 
 ## Tools
@@ -57,5 +59,6 @@ GitHub Actions runs **`cargo deny check`** (see `.github/workflows/ci.yml`). It 
 
 ## Related
 
+- [`docs/rust-dependency-risk-register.md`](rust-dependency-risk-register.md) — current `pnpm rust:deps` warnings, status, and review triggers.
 - [`docs/smoke-checks.md`](smoke-checks.md) — where `pnpm smoke` / `pnpm verify` fit.
 - [`docs/verification-lanes.md`](verification-lanes.md) — dependency checks are orthogonal to runtime proof (lane 3).

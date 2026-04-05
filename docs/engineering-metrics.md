@@ -28,6 +28,18 @@
 | B02 runtime minimum | `runtime-b02-report.ps1` → `benchmarks.md` | RC / lane 3 sign-off per [`release-readiness.md`](release-readiness.md) |
 | Trace / cost visibility | Langfuse (optional env) | No — observability only |
 | LiteLLM reachability | `litellm-health.ps1` | Debug / preflight only |
+| Weekly operational snapshot | `pnpm metrics:weekly` → JSON schema `interviewforge.weekly_metrics.v2` | No — ritual artifact (`docs/weekly-benchmark-loop.md`) |
+
+### Weekly snapshot (`weekly_metrics.v2`)
+
+[`scripts/weekly-metrics-snapshot.ps1`](../scripts/weekly-metrics-snapshot.ps1) emits:
+
+- `observability_roll_up` — copy of `observability:report` roll-up (`configured` / `partially_configured` / `missing`).
+- `observability_recommended_next_steps` — actionable strings from the report script.
+- `observability_report` — full nested snapshot (still no secret values).
+- `litellm_health`, optional `verify` / `promptfoo_compact` when flags are passed.
+
+Use **`pnpm metrics:weekly:save`** for a dated file under `reports/` (gitignored).
 
 ---
 
@@ -51,4 +63,4 @@ If individuals track time or focus (manual spreadsheet, optional tools), keep th
 
 ## Changing this schema
 
-If pillars or default signals change, update [`weekly-benchmark-loop.md`](weekly-benchmark-loop.md) and the [`weekly-metrics-snapshot.ps1`](../scripts/weekly-metrics-snapshot.ps1) comment header in the same PR.
+If pillars or default signals change, update [`weekly-benchmark-loop.md`](weekly-benchmark-loop.md), [`runtime-observability.md`](runtime-observability.md), and the [`weekly-metrics-snapshot.ps1`](../scripts/weekly-metrics-snapshot.ps1) header / `schema` field in the same PR.

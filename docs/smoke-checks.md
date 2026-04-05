@@ -26,7 +26,7 @@ Same via Just: `just smoke`.
 
 ### Lane 2 — CI-parity gate (smoke + Promptfoo + automation / mock-backed Playwright)
 
-Matches [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): Rustfmt, Clippy, **`cargo deny`** + **`cargo audit`** (see [`rust-dependency-security.md`](rust-dependency-security.md)), smoke, then Promptfoo compact eval, then Playwright against `tests/acceptance` with `AUTOMATION_MODE=1` (Vite + `src/testkit/` mocks, not the Rust backend).
+Matches [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): Rustfmt, Clippy, **`cargo deny`** + **`cargo audit`** (see [`rust-dependency-security.md`](rust-dependency-security.md)), smoke, then **`pnpm prompt:check`**, Promptfoo compact eval, then Playwright against `tests/acceptance` with `AUTOMATION_MODE=1` (Vite + `src/testkit/` mocks, not the Rust backend). Extended echo-only suites run in [`.github/workflows/prompt-eval-extended.yml`](../.github/workflows/prompt-eval-extended.yml) — see [`promptfoo-suites.md`](promptfoo-suites.md).
 
 ```bash
 pnpm verify

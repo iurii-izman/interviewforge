@@ -3,7 +3,25 @@
 This document is the **app-side** routing policy: one OpenAI-compatible gateway (LiteLLM proxy), model ids as **alias strings** sent by the app, and three separate **call purposes** in the Rust backend. Each alias is resolved to an upstream by **your** LiteLLM `model_list` (not by this doc).
 
 **Operator / local-first examples** (Ollama, OpenRouter, secrets, fallbacks): [`local-models.md`](local-models.md).  
-**Example proxy yaml:** [`config/litellm/litellm_config.example.yaml`](../config/litellm/litellm_config.example.yaml).
+**Example proxy yaml:** [`config/litellm/litellm_config.example.yaml`](../config/litellm/litellm_config.example.yaml).  
+**Operator readiness report (repo + optional proxy ping):** `pnpm operator:readiness`.
+
+## Request flow: app vs operator gateway
+
+```text
+[InterviewForge Tauri]
+        │  POST {litellmBaseUrl}/v1/chat/completions
+        │  body.model = alias string (hint / classifier / deep think)
+        ▼
+[LiteLLM proxy — operator process]
+        │  model_list maps alias → upstream (Anthropic, Ollama, OpenRouter, …)
+        │  upstream API keys live in proxy env — not in app UI
+        ▼
+[Upstream provider API]
+```
+
+**App responsibilities:** URL, optional proxy bearer, three alias strings, retries/timeouts/circuit breaker against the **gateway** (`litellm.rs`).  
+**Operator responsibilities:** Running LiteLLM, `model_list`, upstream keys, optional `master_key`, network exposure.
 
 ## Transport and endpoint
 

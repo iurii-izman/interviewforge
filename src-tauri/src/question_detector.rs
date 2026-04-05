@@ -342,6 +342,7 @@ pub fn on_final_chunk<C: StageCClassifier + ?Sized>(
                         path_type: "classifier",
                         session_id: session_id.into(),
                         detected_question_id: None,
+                        correlation_id: None,
                         provider: meta.provider,
                         model: meta.model,
                         prompt_tokens: meta.prompt_tokens,

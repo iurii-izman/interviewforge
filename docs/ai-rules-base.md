@@ -109,7 +109,9 @@ Details: [`verification-lanes.md`](verification-lanes.md).
 | `linear` | Remote URL `https://mcp.linear.app/mcp` | Backlog/issues (OAuth via Cursor). |
 | `playwright` | `npx -y @playwright/mcp@latest` (see `.cursor/mcp.json`) | Browser/UI tooling in agent. |
 
-**Local-only:** `.cursor/mcp.local.json` (gitignored) — tokens, overrides, experimental servers. Example: [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json). Copy-paste fragments: [`docs/mcp-local-recipes.md`](mcp-local-recipes.md).
+**Local-only:** `.cursor/mcp.local.json` (gitignored) — tokens, overrides, experimental servers. Example (GitHub): [`.cursor/mcp.local.example.json`](../.cursor/mcp.local.example.json). Optional extended template (placeholders only): [`.cursor/mcp.local.extended.example.json`](../.cursor/mcp.local.extended.example.json). Copy-paste fragments: [`docs/mcp-local-recipes.md`](mcp-local-recipes.md).
+
+**Canonical extended server ids** (local file only; see [`mcp-setup.md`](mcp-setup.md)): `filesystem`, `memory`, `sqlite-dev`, `obsidian`, `sentry-workstation`.
 
 **Operational detail (class matrix, extended MCP, onboarding):** [`mcp-setup.md`](mcp-setup.md).
 
